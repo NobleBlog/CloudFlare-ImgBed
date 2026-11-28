@@ -1,11 +1,9 @@
 # Cloudflare Workers 部署配置
 # 使用方式: npx wrangler deploy --config deploy/worker/wrangler.toml
 #
-# 部署前需要配置以下 binding：
-# 1. D1 数据库 - 取消注释并填入你的 database_id
-# 2. R2 存储桶 - 取消注释并填入你的 bucket_name
-# 3. KV 命名空间 - 如果使用 KV 而非 D1，取消注释并填入 id
-# 4. 普通环境变量 - 在 [vars] 中配置；敏感值请使用 wrangler secret put/bulk
+# 部署前配置一个数据库绑定（D1、KV 或 Hyperdrive）。
+# 使用 R2 存储渠道时，填写 R2 的 bucket_name。
+# 普通环境变量在 [vars] 中配置，敏感值使用 wrangler secret put/bulk。
 #
 # GitHub Actions 部署时会自动从 GitHub Secrets 生成此文件，
 # WORKER_VARS 支持 { "变量名": { "value": "值", "type": "text或secret" } }，
@@ -14,9 +12,9 @@
 
 name = "cloudflare-imgbed"
 main = "index.js"
-compatibility_date = "2024-08-21"
+compatibility_date = "2024-09-23"
 # 让 Worker 对自身 zone 的 fetch() 走公网入口，不要直连 origin。
-compatibility_flags = ["global_fetch_strictly_public"]
+compatibility_flags = ["global_fetch_strictly_public", "nodejs_compat"]
 
 # 静态资源（前端文件）
 [assets]
@@ -44,4 +42,8 @@ binding = "IMAGES"
 
 # [[kv_namespaces]]
 # binding = "img_url"
+# id = ""
+
+# [[hyperdrive]]
+# binding = "img_hyperdrive"
 # id = ""

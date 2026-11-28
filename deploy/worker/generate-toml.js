@@ -6,6 +6,7 @@
  *   WORKER_NAME      - Worker 名称（默认 cloudflare-imgbed）
  *   D1_DATABASE_ID   - D1 数据库 ID
  *   KV_NAMESPACE_ID  - KV 命名空间 ID
+ *   HYPERDRIVE_ID    - Hyperdrive 的 MariaDB 配置 ID
  *   R2_BUCKET_NAME   - R2 存储桶名称
  *   WORKER_VARS      - JSON 对象，值可直接填写或使用 { value, type: 'text' | 'secret' }
  *                     type 默认 text；secret 单独生成文件供部署后批量上传
@@ -28,7 +29,7 @@ const tomlString = (value) => JSON.stringify(value).replace(/\u007f/g, '\\u007f'
 
 const managedKeys = new Set([
     'name', 'main', 'compatibility_date', 'compatibility_flags', 'assets', 'images',
-    'd1_databases', 'kv_namespaces', 'r2_buckets', 'vars', 'triggers'
+    'd1_databases', 'kv_namespaces', 'hyperdrive', 'r2_buckets', 'vars', 'triggers'
 ]);
 
 // 每层先写普通字段，再写子表，避免字段落入前一个子表。
@@ -128,8 +129,8 @@ if (expiryCron && !/^[0-9A-Za-z*\/,#?-]+(\s+[0-9A-Za-z*\/,#?-]+){4}$/.test(expir
 
 let toml = `name = "${name}"
 main = "index.js"
-compatibility_date = "2024-08-21"
-compatibility_flags = ["global_fetch_strictly_public"]
+compatibility_date = "2024-09-23"
+compatibility_flags = ["global_fetch_strictly_public", "nodejs_compat"]
 
 [assets]
 directory = "../../frontend-dist"
@@ -156,6 +157,14 @@ if (env.KV_NAMESPACE_ID) {
 [[kv_namespaces]]
 binding = "img_url"
 id = "${env.KV_NAMESPACE_ID}"
+`;
+}
+
+if (env.HYPERDRIVE_ID) {
+    toml += `
+[[hyperdrive]]
+binding = "img_hyperdrive"
+id = ${tomlString(env.HYPERDRIVE_ID)}
 `;
 }
 

@@ -124,6 +124,12 @@ https://github.com/user-attachments/assets/5de3b74c-7d55-44f0-834e-0728e4c3e873
 
 **[查看完整文档 →](https://cfbed.sanyue.de)**
 
+### `custom/ftp` 分支的 FTP / FTPS 与 MariaDB 支持
+
+- **FTP / FTPS** 支持明文、显式 TLS 和隐式 TLS，适用于 Workers、Pages 和 Docker。通过部署环境或管理 API 配置。FTP 渠道使用普通上传，服务端需开放被动数据端口。
+- **MariaDB** 通过 Workers 或 Pages 的 `img_hyperdrive` 绑定保存元数据、设置和索引。部署前需初始化数据库并关闭 Hyperdrive 查询缓存。已有数据需要单独迁移。
+- **部署**时使用 `custom/ftp` 分支。可通过 Wrangler 部署 Workers、在 Pages 选用该分支，或从该分支构建 Docker 镜像。 [完整配置、部署步骤与限制](readme/ftp-hyperdrive-zh.md)
+
 ## 📝 更新日志
 
 了解项目的最新功能、问题修复、兼容性变更和升级注意事项。

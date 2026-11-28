@@ -122,6 +122,12 @@ The documentation covers deployment, storage configuration, feature usage, RESTf
 
 **[Read the full documentation →](https://cfbed.sanyue.de/en)**
 
+### FTP / FTPS and MariaDB on `custom/ftp`
+
+- **FTP storage** supports plain FTP, explicit FTPS, and implicit FTPS on Workers, Pages, and Docker. Set `FTP_BASE_URL` and provide `FTP_USERNAME` and `FTP_PASSWORD` through your deployment settings. The server must allow passive connections. This channel uses ordinary uploads and has a request size limit determined by the deployment platform.
+- **MariaDB metadata storage** is available on Workers and Pages through a cache-disabled Hyperdrive binding named `img_hyperdrive`. Initialize the schema before deploying. Existing database records require a separate migration.
+- **Deployment** uses this branch as the source. Use the Worker configuration in `deploy/worker/wrangler.toml`, select this branch in Cloudflare Pages, or build the Docker image from this checkout. [Configuration and deployment guide (Chinese)](readme/ftp-hyperdrive-zh.md)
+
 ## 📝 Changelog
 
 Follow the latest features, bug fixes, compatibility changes, and upgrade notes.

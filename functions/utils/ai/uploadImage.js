@@ -6,12 +6,12 @@ import { HuggingFaceAPI } from '../storage/huggingfaceAPI.js';
 import { WebDAVAPI } from '../storage/webdavAPI.js';
 import {
     resolveS3Credentials, resolveTelegramCredentials, resolveDiscordCredentials,
-    resolveHuggingFaceCredentials, resolveWebDAVCredentials,
+    resolveHuggingFaceCredentials, resolveWebDAVCredentials, resolveFTPFile,
 } from '../metadata/channelCredentials.js';
 import { getDatabase } from '../databaseAdapter.js';
 
 export const MAX_UPLOAD_IMAGE_BYTES = 20 * 1024 * 1024;
-const CHANNELS = new Set(['CloudflareR2', 'S3', 'Telegram', 'TelegramNew', 'Discord', 'HuggingFace', 'WebDAV']);
+const CHANNELS = new Set(['CloudflareR2', 'S3', 'Telegram', 'TelegramNew', 'Discord', 'HuggingFace', 'WebDAV', 'FTP']);
 
 // Some storage bindings cannot abort get(). Release a body even if it arrives after the deadline.
 export function waitForImageOperation(operation, signal, onLate = () => {}) {
@@ -111,6 +111,10 @@ export async function readUploadImage(context, fileId, record, signal) {
         const object = await waitForImageOperation(context.env.img_r2.get(fileId), signal, value => cancelBody(value?.body));
         if (!object) throw new Error('IMAGE_NOT_FOUND');
         await consume(object.body, object.size);
+    } else if (metadata.Channel === 'FTP') {
+        const db = getDatabase(context.env);
+        const { api, path } = await waitForImageOperation(resolveFTPFile(db, context.env, metadata), signal);
+        await consumeResponse(api.getFile(path));
     } else {
         const db = getDatabase(context.env);
         const resolveCredentials = {

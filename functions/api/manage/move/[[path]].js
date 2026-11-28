@@ -8,6 +8,7 @@ import { WebDAVAPI } from "../../../utils/storage/webdavAPI.js";
 import {
     resolveS3Credentials,
     resolveWebDAVCredentials,
+    resolveFTPFile,
 } from "../../../utils/metadata/channelCredentials.js";
 import { cleanPersistedMetadata } from "../../../utils/metadata/metadataSecurity.js";
 
@@ -170,6 +171,12 @@ async function moveFile(env, fileId, newFileId, cdnUrl, url) {
                 throw new Error(error || 'WebDAV Move Failed');
             }
             img.metadata.WebDAVFilePath = newFileId;
+        }
+
+        if (img.metadata?.Channel === 'FTP') {
+            const { api, path } = await resolveFTPFile(db, env, img.metadata);
+            await api.moveFile(path, newFileId);
+            img.metadata.FTPFilePath = newFileId;
         }
 
         // 旧版 Telegram 渠道和 Telegraph 渠道不支持移动

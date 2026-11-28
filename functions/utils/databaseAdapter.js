@@ -4,6 +4,7 @@
  */
 
 import { D1Database } from './d1Database.js';
+import { HyperdriveDatabase } from './hyperdriveDatabase.js';
 import { getExpiresAt, buildExpiryMarkerKey } from './fileExpiryHelpers.js';
 
 /**
@@ -12,6 +13,9 @@ import { getExpiresAt, buildExpiryMarkerKey } from './fileExpiryHelpers.js';
  * @returns {Object} 数据库适配器实例
  */
 export function createDatabaseAdapter(env) {
+    if (checkDatabaseConfig(env).usingHyperdrive) {
+        return new D1Database(new HyperdriveDatabase(env.img_hyperdrive));
+    }
     // 检查是否配置了数据库
     if (env.img_url && typeof env.img_url.get === 'function') {
         // 使用KV存储
@@ -155,7 +159,7 @@ class KVAdapter {
 export function getDatabase(env) {
     var adapter = createDatabaseAdapter(env);
     if (!adapter) {
-        throw new Error('Database not configured. Please configure D1 database (env.img_d1) or KV storage (env.img_url).');
+        throw new Error('Database not configured. Bind Hyperdrive (img_hyperdrive), D1 (img_d1) or KV (img_url).');
     }
     return adapter;
 }
@@ -168,12 +172,16 @@ export function getDatabase(env) {
 export function checkDatabaseConfig(env) {
     var hasD1 = env.img_d1 && typeof env.img_d1.prepare === 'function';
     var hasKV = env.img_url && typeof env.img_url.get === 'function';
+    const usingHyperdrive = Boolean(env.img_hyperdrive?.host && env.img_hyperdrive?.database);
+    const usingD1 = !usingHyperdrive && !hasKV && Boolean(hasD1);
 
     return {
         hasD1: hasD1,
         hasKV: hasKV,
-        usingD1: hasD1,
-        usingKV: !hasD1 && hasKV,
-        configured: hasD1 || hasKV
+        usingD1,
+        usingHyperdrive,
+        usingSql: usingHyperdrive || usingD1,
+        usingKV: !usingHyperdrive && Boolean(hasKV),
+        configured: usingHyperdrive || hasD1 || hasKV
     };
 }

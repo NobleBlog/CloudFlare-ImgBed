@@ -13,6 +13,7 @@ import { TelegramAPI } from "../utils/storage/telegramAPI";
 import { DiscordAPI } from "../utils/storage/discordAPI";
 import { HuggingFaceAPI } from "../utils/storage/huggingfaceAPI";
 import { WebDAVAPI } from "../utils/storage/webdavAPI";
+import { FTPAPI } from '../utils/storage/ftpAPI.js';
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { getDatabase } from '../utils/databaseAdapter.js';
 import { resolveUploadExpiry } from '../utils/fileExpiryService.js';
@@ -56,6 +57,10 @@ export async function onRequest(context) {  // Contents of context object
 
     // 检查是否为初始化分块上传请求
     const initChunked = url.searchParams.get('initChunked') === 'true';
+    const isChunked = url.searchParams.get('chunked') === 'true';
+    if ((initChunked || isChunked) && ['ftp', 'ftps'].includes(url.searchParams.get('uploadChannel'))) {
+        return createResponse('Error: FTP channels support ordinary uploads only.', { status: 400 });
+    }
     if (initChunked) {
         // 分块上传在开始前校验有效期参数，避免传完所有分块才在合并时被拒绝
         const expiry = await resolveUploadExpiry(context);
@@ -66,7 +71,6 @@ export async function onRequest(context) {  // Contents of context object
     }
 
     // 检查是否为分块上传
-    const isChunked = url.searchParams.get('chunked') === 'true';
     const isMerge = url.searchParams.get('merge') === 'true';
 
     if (isChunked) {
@@ -126,6 +130,11 @@ async function processFileUpload(context, formdata = null) {
             break;
         case 'webdav':
             uploadChannel = 'WebDAV';
+            break;
+        case 'ftp':
+        case 'ftps':
+            uploadChannel = 'FTP';
+            context.requireFTPS = urlParamUploadChannel === 'ftps';
             break;
         case 'external':
             uploadChannel = 'External';
@@ -275,6 +284,9 @@ async function processFileUpload(context, formdata = null) {
         } else {
             err = await res.text();
         }
+    } else if (uploadChannel === 'FTP') {
+        // An explicit FTP/FTPS destination must not silently switch to a different protocol.
+        return await uploadFileToFTP(context, fullId, metadata, returnLink);
     } else if (uploadChannel === 'External') {
         // --------------------外链渠道----------------------
         const res = await uploadFileToExternal(context, fullId, metadata, returnLink);
@@ -304,6 +316,34 @@ function buildUploadResponse(context, returnLink) {
         result.expiresAt = context.fileExpiresAt;
     }
     return createUploadResponse(context, [result]);
+}
+
+async function uploadFileToFTP(context, fileId, metadata, returnLink) {
+    const { env, formdata, uploadConfig, specifiedChannelName, requireFTPS, waitUntil } = context;
+    const channels = uploadConfig.ftp?.channels.filter(channel => !requireFTPS || ['explicit', 'implicit'].includes(channel.secure)) || [];
+    const channel = specifiedChannelName
+        ? channels.find(item => item.name === specifiedChannelName)
+        : uploadConfig.ftp?.loadBalance?.enabled ? channels[Math.floor(Math.random() * channels.length)] : channels[0];
+    if (!channel) return createResponse('Error: No matching FTP/FTPS channel configured', { status: 400 });
+
+    const ftp = new FTPAPI(channel, env.SERVER_RUNTIME);
+    try {
+        await ftp.putFile(fileId, formdata.get('file'));
+        Object.assign(metadata, { Channel: 'FTP', ChannelName: channel.name, FTPFilePath: fileId });
+        const db = getDatabase(env);
+        try {
+            await db.put(fileId, '', { metadata });
+        } catch (error) {
+            const record = await db.getWithMetadata(fileId).catch(() => undefined);
+            if (record === null) await ftp.deleteFile(fileId).catch(() => {});
+            throw error;
+        }
+        waitUntil(endUpload(context, fileId, metadata));
+        return buildUploadResponse(context, returnLink);
+    } catch (error) {
+        console.error('FTP upload failed', error.code || error.name);
+        return createResponse('Error: FTP upload failed', { status: 502 });
+    }
 }
 
 // 上传到Cloudflare R2

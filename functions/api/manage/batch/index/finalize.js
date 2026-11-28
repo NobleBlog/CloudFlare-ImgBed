@@ -30,7 +30,7 @@ const INDEX_CHUNK_SIZE_KV = 5000; // KV 存储分块大小
  */
 function getIndexChunkSize(env) {
   const config = checkDatabaseConfig(env);
-  return config.usingD1 ? INDEX_CHUNK_SIZE_D1 : INDEX_CHUNK_SIZE_KV;
+  return config.usingSql ? INDEX_CHUNK_SIZE_D1 : INDEX_CHUNK_SIZE_KV;
 }
 
 /**

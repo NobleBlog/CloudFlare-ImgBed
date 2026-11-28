@@ -24,6 +24,7 @@ describe('upload', () => {
                 telegram: { channels: [{ name: 'mock', botToken: 'mock', chatId: 'mock' }], loadBalance: { enabled: false } },
                 s3: { channels: [{ name: 'mock', bucketName: 'mock' }], loadBalance: { enabled: false } },
                 webdav: { channels: [{ name: 'mock', baseUrl: 'https://storage.invalid' }] },
+                ftp: { channels: [{ name: 'plain', secure: 'none' }, { name: 'tls', secure: 'explicit' }] },
                 huggingface: { channels: [{ name: 'mock', token: 'mock', repo: 'mock/repo', isPrivate: true }] },
             }),
             fetchPageConfig: async () => ({ config: [] }),
@@ -49,6 +50,10 @@ describe('upload', () => {
                 async getFilePath() { return 'mock-path'; }
             },
             WebDAVAPI: class { async putFile(id, file, type) { storage.contentType = type; } },
+            FTPAPI: class {
+                constructor(channel) { storage.ftpChannel = channel.name; }
+                async putFile(key, file) { storage.ftpUpload = { key, contents: await file.text() }; }
+            },
             HuggingFaceAPI: class {
                 async getLfsUploadInfo() { return {}; }
                 async commitLfsFile() { return {}; }
@@ -89,6 +94,35 @@ describe('upload', () => {
         const route = await loadFunction('functions/upload/index.js', { ...mocks, isBlockedUploadIp: async () => true });
         const response = await route.onRequest(context('https://test/upload?uploadChannel=cfr2'));
         assert.equal(response.status, 403);
+        assert.equal(db.records.size, 0);
+        assert.deepEqual(storage, {});
+    });
+
+    it('uploads with FTPS and stores the channel and file path without credentials', async () => {
+        const route = await loadFunction('functions/upload/index.js', mocks);
+        const form = new FormData();
+        form.set('file', new File(['hello'], 'hello.txt', { type: 'text/plain' }));
+        const response = await route.onRequest(context('https://test/upload?uploadChannel=ftps&uploadNameType=origin', form));
+        assert.equal(response.status, 200);
+        assert.deepEqual(await response.json(), [{ src: '/file/hello.txt' }]);
+        assert.equal(storage.ftpChannel, 'tls');
+        assert.deepEqual(storage.ftpUpload, { key: 'hello.txt', contents: 'hello' });
+        const { metadata } = await db.getWithMetadata('hello.txt');
+        assert.equal(metadata.Channel, 'FTP');
+        assert.equal(metadata.ChannelName, 'tls');
+        assert.equal(metadata.FTPFilePath, 'hello.txt');
+        assert.deepEqual(Object.keys(metadata).filter(key => key.startsWith('FTP')), ['FTPFilePath']);
+        await Promise.all(waits);
+    });
+
+    it('rejects an explicit plaintext channel for FTPS and rejects FTP chunk initialization', async () => {
+        const route = await loadFunction('functions/upload/index.js', mocks);
+        const form = new FormData();
+        form.set('file', new File(['hello'], 'hello.txt'));
+        const plaintext = await route.onRequest(context('https://test/upload?uploadChannel=ftps&channelName=plain', form));
+        const chunks = await route.onRequest(context('https://test/upload?uploadChannel=ftp&initChunked=true'));
+        assert.equal(plaintext.status, 400);
+        assert.equal(chunks.status, 400);
         assert.equal(db.records.size, 0);
         assert.deepEqual(storage, {});
     });

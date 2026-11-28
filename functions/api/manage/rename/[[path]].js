@@ -8,6 +8,7 @@ import { WebDAVAPI } from "../../../utils/storage/webdavAPI.js";
 import {
     resolveS3Credentials,
     resolveWebDAVCredentials,
+    resolveFTPFile,
 } from "../../../utils/metadata/channelCredentials.js";
 import { cleanPersistedMetadataInPlace } from "../../../utils/metadata/metadataSecurity.js";
 import { buildFileMetadataForManagement } from "../../../utils/metadata/metadataView.js";
@@ -148,6 +149,12 @@ export async function onRequest(context) {
                 throw new Error(error || 'WebDAV Move Failed');
             }
             metadata.WebDAVFilePath = newFileId;
+        }
+
+        if (metadata?.Channel === 'FTP') {
+            const { api, path } = await resolveFTPFile(db, env, metadata);
+            await api.moveFile(path, newFileId);
+            metadata.FTPFilePath = newFileId;
         }
 
         // 旧版 Telegram 渠道和 Telegraph 渠道不支持重命名

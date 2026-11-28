@@ -4,6 +4,7 @@
  */
 import { findConfiguredChannel, loadChannelConfig } from './channelConfig.js';
 import { normalizeWebDAVHeaders } from '../storage/webdavAPI.js';
+import { FTPAPI } from '../storage/ftpAPI.js';
 
 /* ========== 主要函数 ========== */
 
@@ -131,6 +132,12 @@ export async function resolveWebDAVCredentials(db, env, metadata = {}) {
 /* ========== 关键函数 ========== */
 
 // 统一加载上传配置并定位 metadata 对应渠道
+export async function resolveFTPFile(db, env, metadata) {
+  const channel = await loadConfiguredChannel(db, env, 'ftp', metadata);
+  if (!channel || !metadata.FTPFilePath) throw new Error('FTP file or channel is not configured');
+  return { api: new FTPAPI(channel, env.SERVER_RUNTIME), path: metadata.FTPFilePath };
+}
+
 async function loadConfiguredChannel(db, env, groupName, metadata = {}) {
   const uploadConfig = await loadChannelConfig(db, env, `${groupName} credentials`);
   return findConfiguredChannel(uploadConfig, groupName, metadata);

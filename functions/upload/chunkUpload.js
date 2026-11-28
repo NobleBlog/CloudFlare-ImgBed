@@ -161,14 +161,14 @@ export async function handleChunkUpload(context) {
         };
 
         // 立即保存分块记录和数据，设置过期时间
-        const { usingD1 } = checkDatabaseConfig(env);
-        await db.put(chunkKey, usingD1 ? '' : chunkData, {
+        const { usingSql } = checkDatabaseConfig(env);
+        await db.put(chunkKey, usingSql ? '' : chunkData, {
             metadata: initialChunkMetadata,
             expirationTtl: 3600 // 1小时过期
         });
 
         // 同步上传分块到存储端，添加超时保护
-        await uploadChunkToStorageWithTimeout(context, chunkIndex, totalChunks, uploadId, originalFileName, originalFileType, uploadChannel, usingD1 ? chunkData : undefined);
+        await uploadChunkToStorageWithTimeout(context, chunkIndex, totalChunks, uploadId, originalFileName, originalFileType, uploadChannel, usingSql ? chunkData : undefined);
 
         return createResponse(JSON.stringify({
             success: true,
@@ -241,7 +241,7 @@ async function uploadChunkToStorageWithTimeout(context, chunkIndex, totalChunks,
 
         // 超时或失败时，更新状态为超时/失败
         try {
-            const { usingD1 } = checkDatabaseConfig(env);
+            const { usingSql } = checkDatabaseConfig(env);
             const chunkRecord = await db.getWithMetadata(chunkKey, { type: 'arrayBuffer' });
             if (chunkRecord && chunkRecord.metadata) {
                 const isTimeout = error.message === 'Upload timeout';
@@ -254,7 +254,7 @@ async function uploadChunkToStorageWithTimeout(context, chunkIndex, totalChunks,
                 };
 
                 // 保留原始数据以便重试（D1模式下不保存二进制数据，避免SQLITE_TOOBIG）
-                await db.put(chunkKey, usingD1 ? '' : chunkRecord.value, {
+                await db.put(chunkKey, usingSql ? '' : chunkRecord.value, {
                     metadata: errorMetadata,
                     expirationTtl: 3600
                 });
@@ -334,7 +334,7 @@ async function uploadChunkToStorage(context, chunkIndex, totalChunks, uploadId, 
                 };
 
                 // 保留原始数据以便重试（D1模式下不保存二进制数据，避免SQLITE_TOOBIG）
-                const { usingD1: isD1 } = checkDatabaseConfig(env);
+                const { usingSql: isD1 } = checkDatabaseConfig(env);
                 await db.put(chunkKey, isD1 ? '' : chunkData, {
                     metadata: failedMetadata,
                     expirationTtl: 3600 // 1小时过期
@@ -349,7 +349,7 @@ async function uploadChunkToStorage(context, chunkIndex, totalChunks, uploadId, 
 
         // 发生异常时，确保保留原始数据并标记为失败
         try {
-            const { usingD1: isD1 } = checkDatabaseConfig(env);
+            const { usingSql: isD1 } = checkDatabaseConfig(env);
             const chunkRecord = await db.getWithMetadata(chunkKey, { type: 'arrayBuffer' });
             if (chunkRecord && chunkRecord.metadata) {
                 const errorMetadata = {
@@ -869,7 +869,7 @@ async function retrySingleChunk(context, chunk, uploadChannel, maxRetries = 5, r
         const totalChunks = chunkRecord.metadata?.totalChunks || 1;
 
         // 更新重试状态
-        const { usingD1: isD1 } = checkDatabaseConfig(env);
+        const { usingSql: isD1 } = checkDatabaseConfig(env);
         const retryMetadata = {
             ...chunkRecord.metadata,
             status: 'retrying',
@@ -937,7 +937,7 @@ async function retrySingleChunk(context, chunk, uploadChannel, maxRetries = 5, r
 
         // 更新重试失败状态
         try {
-            const { usingD1: isD1Retry } = checkDatabaseConfig(env);
+            const { usingSql: isD1Retry } = checkDatabaseConfig(env);
             const chunkRecord = await db.getWithMetadata(chunk.key, { type: 'arrayBuffer' });
             if (chunkRecord) {
                 const failedRetryMetadata = {
@@ -1045,7 +1045,7 @@ export async function checkChunkUploadStatuses(env, uploadId, totalChunks) {
                     status = 'timeout';
 
                     // 更新状态为超时
-                    const { usingD1: isD1Status } = checkDatabaseConfig(env);
+                    const { usingSql: isD1Status } = checkDatabaseConfig(env);
                     const timeoutMetadata = {
                         ...chunkRecord.metadata,
                         status: 'timeout',

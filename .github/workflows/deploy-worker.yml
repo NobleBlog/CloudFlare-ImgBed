@@ -19,9 +19,10 @@ on:
 #   CLOUDFLARE_API_TOKEN  - Cloudflare API Token（需要 Workers 编辑权限）
 #   CLOUDFLARE_ACCOUNT_ID - Cloudflare Account ID
 #
-# 数据库（二选一）：
+# 数据库（三选一）：
 #   D1_DATABASE_ID        - D1 数据库 ID
 #   KV_NAMESPACE_ID       - KV 命名空间 ID
+#   HYPERDRIVE_ID         - Hyperdrive 的 MariaDB 配置 ID
 #
 # 可选：
 #   R2_BUCKET_NAME        - R2 存储桶名称
@@ -74,6 +75,7 @@ jobs:
           WORKER_NAME: ${{ inputs.worker_name || secrets.WORKER_NAME }}
           D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
           KV_NAMESPACE_ID: ${{ secrets.KV_NAMESPACE_ID }}
+          HYPERDRIVE_ID: ${{ secrets.HYPERDRIVE_ID }}
           R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
           WORKER_VARS: ${{ secrets.WORKER_VARS }}
           WRANGLER_CONFIG: ${{ secrets.WRANGLER_CONFIG }}

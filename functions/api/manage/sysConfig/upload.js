@@ -2,6 +2,7 @@ import { normalizeFileExpiryConfig, validateFileExpiryConfig } from '../../../ut
 import { normalizeUploadFormatConfig, validateUploadFormatConfig } from '../../../utils/uploadFormat.js';
 import { getDatabase } from '../../../utils/databaseAdapter.js';
 import { normalizeWebDAVHeaders } from '../../../utils/storage/webdavAPI.js';
+import { normalizeFTPChannel } from '../../../utils/storage/ftpAPI.js';
 import { normalizeS3UserAgent } from '../../../utils/storage/s3Client.js';
 
 export async function onRequest(context) {
@@ -20,6 +21,9 @@ export async function onRequest(context) {
     // GET读取设置
     if (request.method === 'GET') {
         const settings = await getUploadConfig(db, env)
+        for (const channel of settings.ftp.channels) {
+            if (channel.fixed) delete channel.password;
+        }
 
         return new Response(JSON.stringify(settings), {
             headers: {
@@ -48,6 +52,20 @@ export async function onRequest(context) {
             for (const channel of settings.s3?.channels || []) {
                 channel.userAgent = normalizeS3UserAgent(channel.userAgent);
             }
+            const ftp = settings.ftp ?? oldSettings.ftp;
+            const names = new Set(['FTP_env']);
+            settings.ftp = {
+                channels: (ftp.channels || []).map(channel => {
+                    if (channel.savePath === 'environment variable') {
+                        return { savePath: channel.savePath, enabled: channel.enabled };
+                    }
+                    const validated = normalizeFTPChannel(channel);
+                    if (names.has(validated.name)) throw new Error('Duplicate FTP channel name');
+                    names.add(validated.name);
+                    return validated;
+                }),
+                loadBalance: ftp.loadBalance,
+            };
         } catch (error) {
             return new Response(error.message, { status: 400 });
         }
@@ -347,6 +365,24 @@ export async function getUploadConfig(db, env) {
     settings.discord = discord
     settings.huggingface = huggingface
     settings.webdav = webdav
+    const ftp = settingsKV.ftp || {};
+    const ftpChannels = (ftp.channels || []).filter(channel => channel.savePath !== 'environment variable');
+    if (env.FTP_BASE_URL) {
+        try {
+            const override = ftp.channels?.find(channel => channel.savePath === 'environment variable');
+            ftpChannels.unshift(normalizeFTPChannel({
+                name: 'FTP_env', baseUrl: env.FTP_BASE_URL, username: env.FTP_USERNAME, password: env.FTP_PASSWORD,
+                secure: env.FTP_TLS_MODE, createDirectory: env.FTP_CREATE_DIRECTORY !== 'false',
+                enabled: override?.enabled ?? true, fixed: true, savePath: 'environment variable',
+            }));
+        } catch {
+            console.error('Invalid FTP environment channel configuration');
+        }
+    }
+    settings.ftp = {
+        channels: ftpChannels.map((channel, index) => ({ ...channel, id: index + 1 })),
+        loadBalance: ftp.loadBalance || { enabled: false, channels: [] },
+    };
 
     settings.fileExpiry = { ...normalizeFileExpiryConfig(settingsKV.fileExpiry), fixed: false };
     settings.fileFormat = normalizeUploadFormatConfig(settingsKV.fileFormat);

@@ -14,6 +14,7 @@ import { normalizeFileType } from '../utils/mimeTypes.js';
 import { authenticate, AUTH_SCOPE } from '../utils/auth/authCore.js';
 import {
     resolveDiscordCredentials,
+    resolveFTPFile,
     resolveHuggingFaceCredentials,
     resolveS3Credentials,
     resolveTelegramCredentials,
@@ -170,6 +171,11 @@ async function serveFileContent(context, db, imgRecord, fileId, encodedFileName,
         return await transformImageResponse(context, response);
     }
 
+    if (imgRecord.metadata?.Channel === 'FTP') {
+        const response = await handleFTPFile(context, db, imgRecord.metadata, encodedFileName, fileType);
+        return await transformImageResponse(context, response);
+    }
+
     /* 外链渠道 */
     if (imgRecord.metadata?.Channel === 'External') {
         if (!context.imageTransform.requested) {
@@ -254,6 +260,21 @@ async function serveFileContent(context, db, imgRecord, fileId, encodedFileName,
         return await transformImageResponse(context, newRes);
     } catch (error) {
         return new Response('Error: ' + error, { status: 500 });
+    }
+}
+
+async function handleFTPFile(context, db, metadata, encodedFileName, fileType) {
+    try {
+        const { api, path } = await resolveFTPFile(db, context.env, metadata);
+        const { method, headers: requestHeaders } = context.request;
+        const response = await api.getFile(path, { method, range: requestHeaders.get('Range') });
+        if (!response.ok) return response;
+        const headers = new Headers(response.headers);
+        setCommonHeaders(headers, encodedFileName, fileType, getFileCacheControl(context));
+        return new Response(response.body, { status: response.status, headers });
+    } catch (error) {
+        console.error('FTP read failed', error.code || error.name);
+        return new Response('Error: FTP read failed', { status: 502 });
     }
 }
 

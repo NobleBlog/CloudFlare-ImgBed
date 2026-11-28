@@ -12,6 +12,7 @@ import {
     resolveHuggingFaceCredentials,
     resolveS3Credentials,
     resolveWebDAVCredentials,
+    resolveFTPFile,
 } from '../../../utils/metadata/channelCredentials.js';
 
 // CORS 跨域响应头
@@ -168,6 +169,11 @@ export async function deleteStoredFile(env, fileId, img) {
     // WebDAV 渠道的图片，需要删除 WebDAV 中对应的文件
     if (img.metadata?.Channel === 'WebDAV') {
         return await deleteWebDAVFile(env, img);
+    }
+
+    if (img.metadata?.Channel === 'FTP') {
+        const { api, path } = await resolveFTPFile(getDatabase(env), env, img.metadata);
+        return await api.deleteFile(path);
     }
 
     // R2 删除失败会抛出；Telegram、外链等渠道只删除记录
