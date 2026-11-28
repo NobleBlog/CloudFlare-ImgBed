@@ -35,5 +35,5 @@ curl -H "Authorization: Bearer $IMGBED_TOKEN" \
 ## 部署 `custom/ftp`
 
 - **Workers**：在该分支运行 `npm ci`，按需填写 `deploy/worker/wrangler.toml` 中的绑定，再运行 `npm run deploy:worker`。FTP 密码可用 `npx wrangler secret put FTP_PASSWORD --config deploy/worker/wrangler.toml` 设置。使用 GitHub Actions 时，可通过 `workflow_dispatch` 选择 `custom/ftp` 运行部署工作流。
-- **Pages**：使用 `custom/ftp` 作为要部署的生产或预览分支，构建输出目录填 `frontend-dist`，在对应环境配置数据库绑定、兼容性标志和 FTP 变量。预览与生产环境的绑定分别配置。
+- **Pages**：使用 `custom/ftp` 作为要部署的生产或预览分支，构建输出目录填 `frontend-dist`。Git 构建安装依赖时会调用项目锁定的 Wrangler，生成 `_worker.js` 和 `_routes.json`。本地运行 `npm run build:pages` 可在 `data/pages-build` 复现打包。部署环境的数据库绑定和 FTP 变量仍在 Cloudflare 面板配置。在对应环境的 **设置 → 运行时** 启用 `nodejs_compat`，兼容日期应为 `2024-09-23` 或更新。
 - **Docker**：从该分支运行 `docker build -t cf-imgbed:custom-ftp .`。在 Compose 中使用 `cf-imgbed:custom-ftp` 镜像，并从宿主机环境传入 FTP 配置。`/app/data` 卷保存 SQLite 和本地存储的数据。

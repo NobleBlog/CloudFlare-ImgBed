@@ -12,7 +12,7 @@ Use Node.js 22 and the repository's existing Mocha setup from the main repositor
 npm ci
 npm test
 npm run test:server
-npx --no-install wrangler pages functions build functions --compatibility-date 2024-09-23 --compatibility-flag nodejs_compat --outdir data/ci-pages-build
+npm run build:pages
 ```
 
 `npm test` requires neither a running server nor cloud credentials. Tests use isolated in-memory databases and storage doubles. Worker configuration tests run a copy of the generator in a temporary directory and remove it after each test. They do not read or write application data in `data/` or contact real storage services.

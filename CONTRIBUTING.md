@@ -49,7 +49,7 @@ Before submitting:
 ```sh
 npm test
 npm run test:server
-npx --no-install wrangler pages functions build functions --compatibility-date 2024-09-23 --compatibility-flag nodejs_compat --outdir data/ci-pages-build
+npm run build:pages
 ```
 
 - Automated regressions need no running server or cloud credentials. See [test/README.md](test/README.md) for coverage and limits.
