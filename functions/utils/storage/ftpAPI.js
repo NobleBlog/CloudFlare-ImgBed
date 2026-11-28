@@ -53,6 +53,7 @@ class FTPConnection {
         this.hostname = url.hostname.replace(/^\[|\]$/g, '');
         this.port = Number(url.port || (channel.secure === 'implicit' ? 990 : 21));
         this.channel = channel;
+        this.stage = 'connection';
     }
 
     useSocket(socket) {
@@ -67,20 +68,24 @@ class FTPConnection {
     async open() {
         const { secure, username, password } = this.channel;
         const transport = { explicit: 'starttls', implicit: 'on', none: 'off' }[secure];
+        if (secure === 'implicit') this.stage = 'tls';
         this.useSocket(this.connect({ hostname: this.hostname, port: this.port }, { secureTransport: transport }));
         await withTimeout(this.socket.opened);
         const greeting = await this.reply();
         if (greeting.code === 120) await this.expect(null, [220]);
         else this.check(greeting, [220]);
         if (secure === 'explicit') {
+            this.stage = 'tls';
             await this.expect('AUTH TLS', [234]);
             this.reader.releaseLock();
             this.writer.releaseLock();
             this.useSocket(this.socket.startTls());
             await withTimeout(this.socket.opened);
         }
+        this.stage = 'login';
         const login = await this.expect(`USER ${username}`, [230, 331]);
         if (login.code === 331) await this.expect(`PASS ${password}`, [230, 202]);
+        this.stage = 'session';
         await this.expect('TYPE I', [200]);
         if (secure !== 'none') {
             await this.expect('PBSZ 0', [200]);
@@ -168,11 +173,13 @@ export class FTPAPI {
         return `${this.root}/${path}`;
     }
 
-    async withConnection(operation) {
+    async withConnection(operation, mapError) {
         const connection = new FTPConnection(await getFTPConnector(this.runtime), this.channel);
         try {
             await connection.open();
             return await operation(connection);
+        } catch (error) {
+            throw mapError ? mapError(error, connection.stage) : error;
         } finally {
             connection.close();
         }
@@ -197,20 +204,29 @@ export class FTPAPI {
         let started = false;
         try {
             await this.withConnection(async connection => {
+                connection.stage = 'directory';
                 if (this.channel.createDirectory !== false) await this.ensureDirectory(connection, path);
+                connection.stage = 'data';
                 const data = await connection.passive();
                 try {
+                    connection.stage = 'store';
                     started = true;
                     await connection.expect(`STOR ${temporary}`, [125, 150]);
+                    connection.stage = 'data';
                     await withTimeout(data.opened);
+                    connection.stage = 'transfer';
                     await file.stream().pipeTo(data.writable, { signal: AbortSignal.timeout(10 * 60_000) });
                     await connection.expect(null, [226, 250]);
+                    connection.stage = 'rename';
                     await connection.expect(`RNFR ${temporary}`, [350]);
                     await connection.expect(`RNTO ${path}`, [250]);
                 } finally {
                     closeSocket(data);
                 }
-            });
+            }, (error, stage) => Object.assign(new Error('FTP upload operation failed', { cause: error }), {
+                ftpStage: stage,
+                code: error?.code,
+            }));
         } catch (error) {
             if (started) await this.withConnection(connection => connection.expect(`DELE ${temporary}`, [250, 550])).catch(() => {});
             throw error;

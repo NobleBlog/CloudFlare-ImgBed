@@ -326,8 +326,8 @@ async function uploadFileToFTP(context, fileId, metadata, returnLink) {
         : uploadConfig.ftp?.loadBalance?.enabled ? channels[Math.floor(Math.random() * channels.length)] : channels[0];
     if (!channel) return createResponse('Error: No matching FTP/FTPS channel configured', { status: 400 });
 
-    const ftp = new FTPAPI(channel, env.SERVER_RUNTIME);
     try {
+        const ftp = new FTPAPI(channel, env.SERVER_RUNTIME);
         await ftp.putFile(fileId, formdata.get('file'));
         Object.assign(metadata, { Channel: 'FTP', ChannelName: channel.name, FTPFilePath: fileId });
         const db = getDatabase(env);
@@ -341,8 +341,13 @@ async function uploadFileToFTP(context, fileId, metadata, returnLink) {
         waitUntil(endUpload(context, fileId, metadata));
         return buildUploadResponse(context, returnLink);
     } catch (error) {
-        console.error('FTP upload failed', error.code || error.name);
-        return createResponse('Error: FTP upload failed', { status: 502 });
+        const stage = error.ftpStage || 'unexpected';
+        const replyCode = Number.isInteger(error.code) && error.code >= 400 && error.code <= 599 ? error.code : undefined;
+        console.error('FTP upload failed', stage, replyCode || error.name);
+        return createResponse(JSON.stringify({ code: 'FTP_UPLOAD_FAILED', error: 'FTP upload failed', stage, replyCode }), {
+            status: 502,
+            headers: { 'Content-Type': 'application/json' },
+        });
     }
 }
 

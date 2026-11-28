@@ -427,7 +427,7 @@ index ca6f47e44ed8237624844df89d3aec59d7e3f6f0..e2997bc93107e8a5f977cdb3bd209eae
              ];
          },
 diff --git a/src/components/upload/UploadForm.vue b/src/components/upload/UploadForm.vue
-index 3fa96ba3ee4912fade686cacb044350385a1b158..12c6b6f4fdbc0f66fcdfb124c30ec1e8fdb24e7a 100644
+index 3fa96ba3ee4912fade686cacb044350385a1b158..29e0f10f4fcbe4c94588914363d352aad40b7efc 100644
 --- a/src/components/upload/UploadForm.vue
 +++ b/src/components/upload/UploadForm.vue
 @@ -543,8 +543,8 @@ methods: {
@@ -441,6 +441,24 @@ index 3fa96ba3ee4912fade686cacb044350385a1b158..12c6b6f4fdbc0f66fcdfb124c30ec1e8
              this.uploadSingleFile(file)
              return
          }
+@@ -1024,7 +1024,16 @@ methods: {
+         if (!fileItem) return // 文件已被删除
+         
+         const formatBlocked = isUploadFormatError(err)
+-        this.$message.error(this.$t(formatBlocked ? 'uploadForm.formatNotAllowed' : 'uploadForm.uploadFailed', { name: this.truncateFilename(file.name) }))
++        const name = this.truncateFilename(file.name)
++        const failure = err?.response?.data
++        if (failure?.code === 'FTP_UPLOAD_FAILED') {
++            const stageKey = `uploadForm.ftpStages.${failure.stage}`
++            const reason = this.$t(this.$te(stageKey) ? stageKey : 'uploadForm.ftpStages.unexpected')
++            const reply = failure.replyCode ? this.$t('uploadForm.ftpReply', { code: failure.replyCode }) : ''
++            this.$message.error(this.$t('uploadForm.ftpUploadFailed', { name, reason, reply }))
++        } else {
++            this.$message.error(this.$t(formatBlocked ? 'uploadForm.formatNotAllowed' : 'uploadForm.uploadFailed', { name }))
++        }
+         fileItem.status = 'exception'
+         fileItem.formatBlocked = formatBlocked
+         
 diff --git a/src/components/upload/UploadSettingsDialog.vue b/src/components/upload/UploadSettingsDialog.vue
 index 0440b9d819242569eaf461c5e591a30425263a11..7c57bb12a1a2ac71d7f460a05252d4d5b4a6789a 100644
 --- a/src/components/upload/UploadSettingsDialog.vue
@@ -465,10 +483,31 @@ index 0440b9d819242569eaf461c5e591a30425263a11..7c57bb12a1a2ac71d7f460a05252d4d5
  
  export default {
 diff --git a/src/locales/en.json b/src/locales/en.json
-index d38842a85bc51664436cf97a5e02c17b767481fa..5e5dbe3e01b87b5566913ea68571fe9711d9fb4e 100644
+index d38842a85bc51664436cf97a5e02c17b767481fa..ffe2c3699f9f08d487572b6563047e04de2f3583 100644
 --- a/src/locales/en.json
 +++ b/src/locales/en.json
-@@ -648,6 +648,15 @@
+@@ -79,6 +79,20 @@
+     "deleted": "{name} deleted",
+     "uploadSuccess": "{name} uploaded successfully",
+     "uploadFailed": "{name} upload failed",
++    "ftpUploadFailed": "{name} upload failed. {reason}{reply}",
++    "ftpReply": " (FTP {code})",
++    "ftpStages": {
++      "connection": "Could not open the FTP control connection",
++      "tls": "Could not establish the FTPS control connection",
++      "login": "FTP login failed",
++      "session": "Could not set up the FTP transfer session",
++      "directory": "Could not access or create the FTP directory",
++      "data": "Could not open the passive FTP data connection",
++      "store": "The FTP server rejected the upload command",
++      "transfer": "The FTP file transfer did not complete",
++      "rename": "The FTP server could not save the file under its final name",
++      "unexpected": "An error occurred while saving the file to FTP"
++    },
+     "compressFailedCannotUpload": "{name} compression failed, cannot upload!",
+     "fileTooLarge": "{name} file too large, cannot upload!",
+     "compressedFileTooLarge": "{name} still too large after compression, cannot upload!",
+@@ -648,6 +662,15 @@
      "webdavHeadersInvalid": "Custom headers must be a valid JSON object",
      "webdavCreateDirectory": "Auto Create Directories",
      "webdavCreateDirectoryTip": "Create parent directories before uploading files",
@@ -485,10 +524,31 @@ index d38842a85bc51664436cf97a5e02c17b767481fa..5e5dbe3e01b87b5566913ea68571fe97
      "confirmAdd": "Confirm Add",
      "detailDialogTitle": "Channel Details - {name}",
 diff --git a/src/locales/zh-CN.json b/src/locales/zh-CN.json
-index 0897656f4e5bb6886dba6e5163e32f0c41d6594a..74fa42494d416c621457e8a904aa5847ebd55e2a 100644
+index 0897656f4e5bb6886dba6e5163e32f0c41d6594a..145a4fb2032e2131982aaa4e3b90100d0c0f940e 100644
 --- a/src/locales/zh-CN.json
 +++ b/src/locales/zh-CN.json
-@@ -654,6 +654,15 @@
+@@ -80,6 +80,20 @@
+     "deleted": "{name}已删除",
+     "uploadSuccess": "{name}上传成功",
+     "uploadFailed": "{name}上传失败",
++    "ftpUploadFailed": "{name} 上传失败。{reason}{reply}",
++    "ftpReply": "（FTP {code}）",
++    "ftpStages": {
++      "connection": "无法建立 FTP 控制连接",
++      "tls": "无法建立 FTPS 加密控制连接",
++      "login": "FTP 登录失败",
++      "session": "无法初始化 FTP 传输会话",
++      "directory": "无法访问或创建 FTP 目录",
++      "data": "无法建立 FTP 被动数据连接",
++      "store": "FTP 服务器拒绝上传命令",
++      "transfer": "FTP 文件传输未完成",
++      "rename": "FTP 服务器无法以最终文件名保存文件",
++      "unexpected": "通过 FTP 保存文件时发生错误"
++    },
+     "compressFailedCannotUpload": "{name}压缩失败，无法上传!",
+     "fileTooLarge": "{name}文件过大，无法上传!",
+     "compressedFileTooLarge": "{name}压缩后文件过大，无法上传!",
+@@ -654,6 +668,15 @@
      "webdavHeadersInvalid": "自定义请求头必须是有效的 JSON 对象",
      "webdavCreateDirectory": "自动创建目录",
      "webdavCreateDirectoryTip": "上传文件前自动创建父级目录",
@@ -555,10 +615,10 @@ index b49c469061ec0a7a4b841c2bbd9bdb8ccfaadcd9..96b7df4c6ab4c90aca646785f2e8ed7c
          });
 diff --git a/test/ftpChannels.test.js b/test/ftpChannels.test.js
 new file mode 100644
-index 0000000000000000000000000000000000000000..891a4c29b62f89475e65eafb83506614e5f78a47
+index 0000000000000000000000000000000000000000..0f0215d797906855f05742852d73a4ca3fbae6f9
 --- /dev/null
 +++ b/test/ftpChannels.test.js
-@@ -0,0 +1,75 @@
+@@ -0,0 +1,94 @@
 +import { beforeEach, describe, expect, it, vi } from 'vitest';
 +import FtpChannelFields from '@/components/config/FtpChannelFields.vue';
 +import SysCogUpload from '@/components/config/SysCogUpload.vue';
@@ -633,4 +693,23 @@ index 0000000000000000000000000000000000000000..891a4c29b62f89475e65eafb83506614
 +
 +    expect(vm.uploadSingleFile).toHaveBeenCalledWith(file);
 +    expect(vm.uploadFileInChunks).not.toHaveBeenCalled();
++});
++
++it('shows the FTP failure stage and reply code on the upload page', () => {
++    const vm = {
++        fileList: [{ uid: 'file' }],
++        truncateFilename: name => name,
++        $t: (key, variables) => variables ? `${key} ${JSON.stringify(variables)}` : key,
++        $te: key => key === 'uploadForm.ftpStages.login',
++        $message: { error: vi.fn() },
++    };
++    const failure = { code: 'FTP_UPLOAD_FAILED', stage: 'login', replyCode: 530 };
++
++    UploadForm.methods.handleError.call(vm, { response: { data: failure } }, { uid: 'file', name: 'image.png' });
++
++    const [message] = vm.$message.error.mock.calls[0];
++    expect(message).toContain('uploadForm.ftpUploadFailed');
++    expect(message).toContain('uploadForm.ftpStages.login');
++    expect(message).toContain('530');
++    expect(vm.fileList[0].status).toBe('exception');
 +});
