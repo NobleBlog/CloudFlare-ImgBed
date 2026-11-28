@@ -1,0 +1,636 @@
+diff --git a/src/components/config/FtpChannelFields.vue b/src/components/config/FtpChannelFields.vue
+new file mode 100644
+index 0000000000000000000000000000000000000000..cd52e4634d6c2c4884d448c5b0ca66f95433670e
+--- /dev/null
++++ b/src/components/config/FtpChannelFields.vue
+@@ -0,0 +1,60 @@
++<template>
++    <el-form-item :label="$t('sysUpload.ftpBaseUrl')" prop="baseUrl" :rules="addressRules">
++        <el-input :model-value="modelValue.baseUrl" :disabled="disabled" :placeholder="$t('sysUpload.ftpBaseUrlPlaceholder')" @update:model-value="update('baseUrl', $event)" />
++    </el-form-item>
++    <el-form-item :label="$t('sysUpload.ftpSecurity')">
++        <el-select :model-value="modelValue.secure || ''" :disabled="disabled" :placeholder="$t('sysUpload.ftpSecurityAuto')" @update:model-value="update('secure', $event)">
++            <el-option v-for="mode in securityModes" :key="mode.value" :label="$t(mode.label)" :value="mode.value" />
++        </el-select>
++    </el-form-item>
++    <el-form-item :label="$t('sysUpload.webdavUsername')">
++        <el-input :model-value="modelValue.username" :disabled="disabled" placeholder="anonymous" autocomplete="off" @update:model-value="update('username', $event)" />
++    </el-form-item>
++    <el-form-item v-if="!disabled" :label="$t('sysUpload.webdavPassword')">
++        <el-input :model-value="modelValue.password" type="password" autocomplete="new-password" show-password @update:model-value="update('password', $event)" />
++    </el-form-item>
++    <el-form-item :label="$t('sysUpload.webdavCreateDirectory')">
++        <el-switch :model-value="modelValue.createDirectory !== false" :disabled="disabled" @update:model-value="update('createDirectory', $event)" />
++    </el-form-item>
++</template>
++
++<script>
++export const ftpSecurityModes = [
++    { value: '', label: 'sysUpload.ftpSecurityAuto' },
++    { value: 'none', label: 'sysUpload.ftpSecurityPlain' },
++    { value: 'explicit', label: 'sysUpload.ftpSecurityExplicit' },
++    { value: 'implicit', label: 'sysUpload.ftpSecurityImplicit' },
++];
++
++export default {
++    props: {
++        modelValue: { type: Object, required: true },
++        disabled: { type: Boolean, default: false },
++    },
++    emits: ['update:modelValue'],
++    data: () => ({ securityModes: ftpSecurityModes }),
++    computed: {
++        addressRules() {
++            return [{ required: true, validator: this.validateAddress, trigger: 'blur' }];
++        },
++    },
++    methods: {
++        update(key, value) {
++            this.$emit('update:modelValue', { ...this.modelValue, [key]: value });
++        },
++        validateAddress(rule, value, callback) {
++            try {
++                const address = new URL(value);
++                if (!['ftp:', 'ftps:'].includes(address.protocol) || !address.hostname ||
++                    address.username || address.password || address.search || address.hash || address.port === '0' ||
++                    (address.protocol === 'ftps:' && this.modelValue.secure === 'none')) {
++                    return callback(new Error(this.$t('sysUpload.ftpAddressInvalid')));
++                }
++                callback();
++            } catch {
++                callback(new Error(this.$t('sysUpload.ftpAddressInvalid')));
++            }
++        },
++    },
++};
++</script>
+diff --git a/src/components/config/SysCogUpload.vue b/src/components/config/SysCogUpload.vue
+index 9c5713420bb3f9750b3c12ab1f17de4274677402..2d72d817396e52e1ae4e426ecc277c5df83cc3ef 100644
+--- a/src/components/config/SysCogUpload.vue
++++ b/src/components/config/SysCogUpload.vue
+@@ -35,7 +35,7 @@
+                 <!-- 负载均衡开关 -->
+                 <div v-if="hasLoadBalance(channelType.value)" class="load-balance-switch">
+                     <span class="switch-label">{{ $t('sysUpload.loadBalance') }}</span>
+-                    <el-switch v-model="getSettings(channelType.value).loadBalance.enabled" size="small" @change="saveSettings"/>
++                    <el-switch v-model="getSettings(channelType.value).loadBalance.enabled" size="small" :disabled="savingChannels" @change="saveEnabled(getSettings(channelType.value).loadBalance, $event)"/>
+                 </div>
+             </div>
+ 
+@@ -55,7 +55,7 @@
+                             <span class="channel-name">{{ channel.name || $t('sysUpload.unnamedChannel') }}</span>
+                             <el-tag v-if="channel.fixed" size="small" type="warning">{{ $t('sysUpload.envVariable') }}</el-tag>
+                         </div>
+-                        <el-switch v-model="channel.enabled" size="small" @click.stop @change="saveSettings"/>
++                        <el-switch v-model="channel.enabled" size="small" :disabled="savingChannels" @click.stop @change="saveEnabled(channel, $event)"/>
+                     </div>
+                     <div class="card-body">
+                         <div class="card-info">
+@@ -113,6 +113,15 @@
+                                     <span class="info-text" :title="channel.publicUrl">{{ channel.publicUrl }}</span>
+                                 </div>
+                             </template>
++                            <template v-else-if="channelType.value === 'ftp'">
++                                <div class="info-item">
++                                    <font-awesome-icon icon="server" class="info-icon"/>
++                                    <span class="info-text" :title="channel.baseUrl">{{ channel.baseUrl }}</span>
++                                </div>
++                                <div class="info-item">
++                                    <el-tag size="small" type="info">{{ ftpSecurityLabel(channel) }}</el-tag>
++                                </div>
++                            </template>
+                         </div>
+                         <!-- 容量显示 -->
+                         <div v-if="channel.quota?.enabled" class="quota-mini">
+@@ -327,11 +336,12 @@
+                         </el-form-item>
+                     </template>
+                 </template>
++                <FtpChannelFields v-else-if="newChannel.type === 'ftp'" v-model="newChannel" />
+                 </template>
+             </el-form>
+             <template #footer>
+-                <el-button @click="showAddDialog = false">{{ $t('sysUpload.cancel') }}</el-button>
+-                <el-button type="primary" @click="confirmAddChannel" v-if="newChannel.type !== 'cfr2'">{{ $t('sysUpload.confirmAdd') }}</el-button>
++                <el-button @click="showAddDialog = false" :disabled="savingChannels">{{ $t('sysUpload.cancel') }}</el-button>
++                <el-button type="primary" @click="confirmAddChannel" :loading="savingChannels" v-if="newChannel.type !== 'cfr2'">{{ $t('sysUpload.confirmAdd') }}</el-button>
+             </template>
+         </el-dialog>
+ 
+@@ -393,6 +403,14 @@
+                     </el-descriptions-item>
+                     <el-descriptions-item :label="$t('sysUpload.webdavCreateDirectory')">{{ currentChannel?.createDirectory !== false ? $t('sysUpload.isPathStyle') : $t('sysUpload.isNotPathStyle') }}</el-descriptions-item>
+                 </template>
++                <template v-else-if="currentChannelType === 'ftp'">
++                    <el-descriptions-item :label="$t('sysUpload.ftpBaseUrl')">
++                        <el-input :model-value="currentChannel?.baseUrl" readonly />
++                    </el-descriptions-item>
++                    <el-descriptions-item :label="$t('sysUpload.ftpSecurity')">{{ ftpSecurityLabel(currentChannel) }}</el-descriptions-item>
++                    <el-descriptions-item :label="$t('sysUpload.webdavUsername')">{{ currentChannel?.username || 'anonymous' }}</el-descriptions-item>
++                    <el-descriptions-item :label="$t('sysUpload.webdavCreateDirectory')">{{ currentChannel?.createDirectory !== false ? $t('sysUpload.isPathStyle') : $t('sysUpload.isNotPathStyle') }}</el-descriptions-item>
++                </template>
+                 <!-- 容量信息 -->
+                 <template v-if="currentChannel?.quota?.enabled">
+                     <el-descriptions-item :label="$t('sysUpload.quotaLimit')">{{ currentChannel?.quota?.limitGB }} GB</el-descriptions-item>
+@@ -605,10 +623,11 @@
+                         </el-form-item>
+                     </template>
+                 </template>
++                <FtpChannelFields v-else-if="currentChannelType === 'ftp'" v-model="editChannel" :disabled="Boolean(editChannel.fixed)" />
+             </el-form>
+             <template #footer>
+-                <el-button @click="showEditDialog = false">{{ $t('sysUpload.cancel') }}</el-button>
+-                <el-button type="primary" @click="confirmEditChannel">{{ $t('sysUpload.saveChanges') }}</el-button>
++                <el-button @click="showEditDialog = false" :disabled="savingChannels">{{ $t('sysUpload.cancel') }}</el-button>
++                <el-button type="primary" @click="confirmEditChannel" :loading="savingChannels">{{ $t('sysUpload.saveChanges') }}</el-button>
+             </template>
+         </el-dialog>
+     </div>
+@@ -621,6 +640,7 @@ import CustomSelect from './CustomSelect.vue';
+ import FileExpirySettings from './FileExpirySettings.vue';
+ import FileFormatSettings from './FileFormatSettings.vue';
+ import FloatingSaveButton from '@/components/FloatingSaveButton.vue';
++import FtpChannelFields, { ftpSecurityModes } from './FtpChannelFields.vue';
+ 
+ export default {
+ components: {
+@@ -628,12 +648,14 @@ components: {
+     CustomSelect,
+     FileExpirySettings,
+     FileFormatSettings,
+-    FloatingSaveButton
++    FloatingSaveButton,
++    FtpChannelFields
+ },
+ data() {
+     return {
+     uploadRuleStates: { fileFormat: {}, fileExpiry: {} },
+     savingUploadRules: false,
++    savingChannels: false,
+     // 渠道类型筛选
+     channelFilter: '',
+     // 渠道类型列表
+@@ -643,7 +665,8 @@ data() {
+         { value: 's3', label: 'S3' },
+         { value: 'discord', label: 'Discord' },
+         { value: 'huggingface', label: 'HuggingFace' },
+-        { value: 'webdav', label: 'WebDAV' }
++        { value: 'webdav', label: 'WebDAV' },
++        { value: 'ftp', label: 'FTP / FTPS' }
+     ],
+     // 可添加的渠道类型
+     addableChannels: [
+@@ -652,7 +675,8 @@ data() {
+         { value: 's3', label: 'S3' },
+         { value: 'discord', label: 'Discord' },
+         { value: 'huggingface', label: 'HuggingFace' },
+-        { value: 'webdav', label: 'WebDAV' }
++        { value: 'webdav', label: 'WebDAV' },
++        { value: 'ftp', label: 'FTP / FTPS' }
+     ],
+ 
+     // 各渠道配置
+@@ -662,6 +686,7 @@ data() {
+     discordSettings: { loadBalance: { enabled: false }, channels: [] },
+     huggingfaceSettings: { loadBalance: { enabled: false }, channels: [] },
+     webdavSettings: { loadBalance: { enabled: false }, channels: [] },
++    ftpSettings: { loadBalance: { enabled: false }, channels: [] },
+ 
+     // 弹窗控制
+     showAddDialog: false,
+@@ -704,6 +729,7 @@ data() {
+         baseUrl: '',
+         username: '',
+         password: '',
++        secure: '',
+         publicUrl: '',
+         headersText: '',
+         createDirectory: true
+@@ -755,7 +781,9 @@ computed: {
+             secretAccessKey: [{ required: true, message: this.$t('sysUpload.secretAccessKeyPlaceholder'), trigger: 'blur' }],
+             repo: [{ required: true, message: this.$t('sysUpload.repoNamePlaceholder'), trigger: 'blur' }],
+             token: [{ required: true, message: this.$t('sysUpload.accessTokenPlaceholder'), trigger: 'blur' }],
+-            baseUrl: [{ required: true, message: this.$t('sysUpload.webdavBaseUrlPlaceholder'), trigger: 'blur' }]
++            baseUrl: this.newChannel.type === 'webdav'
++                ? [{ required: true, message: this.$t('sysUpload.webdavBaseUrlPlaceholder'), trigger: 'blur' }]
++                : []
+         };
+     },
+     editRules() {
+@@ -774,7 +802,9 @@ computed: {
+             secretAccessKey: [{ required: true, message: this.$t('sysUpload.secretAccessKeyPlaceholder'), trigger: 'blur' }],
+             repo: [{ required: true, message: this.$t('sysUpload.repoNamePlaceholder'), trigger: 'blur' }],
+             token: [{ required: true, message: this.$t('sysUpload.accessTokenPlaceholder'), trigger: 'blur' }],
+-            baseUrl: [{ required: true, message: this.$t('sysUpload.webdavBaseUrlPlaceholder'), trigger: 'blur' }]
++            baseUrl: this.currentChannelType === 'webdav'
++                ? [{ required: true, message: this.$t('sysUpload.webdavBaseUrlPlaceholder'), trigger: 'blur' }]
++                : []
+         };
+     }
+ },
+@@ -835,13 +865,19 @@ methods: {
+             s3: this.s3Settings,
+             discord: this.discordSettings,
+             huggingface: this.huggingfaceSettings,
+-            webdav: this.webdavSettings
++            webdav: this.webdavSettings,
++            ftp: this.ftpSettings
+         };
+         return map[type];
+     },
+     // 是否有负载均衡选项
+     hasLoadBalance(type) {
+-        return ['telegram', 's3', 'discord', 'huggingface', 'webdav'].includes(type);
++        return ['telegram', 's3', 'discord', 'huggingface', 'webdav', 'ftp'].includes(type);
++    },
++    ftpSecurityLabel(channel) {
++        const mode = channel?.secure || (channel?.baseUrl?.toLowerCase().startsWith('ftps:') ? 'explicit' : 'none');
++        const option = ftpSecurityModes.find(item => item.value === mode);
++        return this.$t(option?.label || 'sysUpload.ftpSecurityAuto');
+     },
+     // 文本脱敏
+     maskText(text, showLength = 4) {
+@@ -915,7 +951,7 @@ methods: {
+             channelId: '', isNitro: false,
+             repo: '', token: '', isPrivate: false,
+             baseUrl: '', username: '', password: '', publicUrl: '',
+-            headersText: '', createDirectory: true
++            headersText: '', secure: '', createDirectory: true
+         };
+     },
+     // 重置详情弹窗数据
+@@ -954,6 +990,7 @@ methods: {
+             baseUrl: '',
+             username: '',
+             password: '',
++            secure: '',
+             publicUrl: '',
+             headersText: '',
+             createDirectory: true
+@@ -961,14 +998,14 @@ methods: {
+     },
+     // 确认添加渠道
+     confirmAddChannel() {
+-        this.$refs.addForm.validate((valid) => {
+-            if (!valid) return;
++        this.$refs.addForm.validate(async (valid) => {
++            if (!valid || this.savingChannels) return;
+ 
+             const { type, name } = this.newChannel;
+             const settings = this.getSettings(type);
+ 
+             // 检查是否为保留名称（{type}_env）
+-            const reservedNames = ['Telegram_env', 'R2_env', 'S3_env', 'Discord_env', 'HuggingFace_env', 'WebDAV_env'];
++            const reservedNames = ['Telegram_env', 'R2_env', 'S3_env', 'Discord_env', 'HuggingFace_env', 'WebDAV_env', 'FTP_env'];
+             if (reservedNames.includes(name)) {
+                 this.$message.warning(this.$t('sysUpload.reservedName'));
+                 return;
+@@ -1037,22 +1074,30 @@ methods: {
+                     createDirectory: this.newChannel.createDirectory !== false,
+                     quota: { ...this.newChannel.quota }
+                 });
++            } else if (type === 'ftp') {
++                Object.assign(newChannelData, {
++                    baseUrl: this.newChannel.baseUrl.trim(),
++                    username: this.newChannel.username || 'anonymous',
++                    password: this.newChannel.password,
++                    secure: this.newChannel.secure,
++                    createDirectory: this.newChannel.createDirectory !== false,
++                });
+             }
+ 
+             settings.channels.push(newChannelData);
+-            this.showAddDialog = false;
+-            // 自动保存全部设置
+-            this.saveSettings();
++            if (await this.saveSettings()) this.showAddDialog = false;
++            else settings.channels.pop();
+         });
+     },
+     // 确认编辑渠道
+     confirmEditChannel() {
+-        this.$refs.editForm.validate((valid) => {
+-            if (!valid) return;
++        this.$refs.editForm.validate(async (valid) => {
++            if (!valid || this.savingChannels) return;
+ 
+             const settings = this.getSettings(this.currentChannelType);
+             const currentIndex = this.currentChannelIndex;
+-            const originalName = settings.channels[currentIndex]?.name || this.editChannel.name;
++            const original = settings.channels[currentIndex];
++            const originalName = original?.name || this.editChannel.name;
+ 
+             const editedChannel = { ...this.editChannel, name: originalName };
+             if (this.currentChannelType === 's3') editedChannel.userAgent = (editedChannel.userAgent || '').trim();
+@@ -1066,11 +1111,14 @@ methods: {
+                 editedChannel.createDirectory = editedChannel.createDirectory !== false;
+                 delete editedChannel.headersText;
+             }
++            if (this.currentChannelType === 'ftp' && !editedChannel.fixed) {
++                editedChannel.baseUrl = editedChannel.baseUrl.trim();
++                editedChannel.username ||= 'anonymous';
++            }
+ 
+-            settings.channels[this.currentChannelIndex] = editedChannel;
+-            this.showEditDialog = false;
+-            // 自动保存全部设置
+-            this.saveSettings();
++            settings.channels[currentIndex] = editedChannel;
++            if (await this.saveSettings()) this.showEditDialog = false;
++            else settings.channels[currentIndex] = original;
+         });
+     },
+     // 删除渠道
+@@ -1084,16 +1132,18 @@ methods: {
+             confirmButtonText: this.$t('common.confirm'),
+             cancelButtonText: this.$t('common.cancel'),
+             type: 'warning'
+-        }).then(() => {
++        }).then(async () => {
++            if (this.savingChannels) return;
+             const settings = this.getSettings(type);
+-            settings.channels.splice(index, 1);
+-            // 重新调整 id
+-            settings.channels.forEach((item, i) => { item.id = i + 1; });
+-            // 自动保存
+-            this.saveSettings();
++            const original = settings.channels;
++            settings.channels = original.filter((_, i) => index !== i).map((channel, i) => ({ ...channel, id: i + 1 }));
++            if (!await this.saveSettings()) settings.channels = original;
+         }).catch(() => {});
+     },
+-    saveSettings() {
++    async saveEnabled(setting, enabled) {
++        if (!await this.saveSettings()) setting.enabled = !enabled;
++    },
++    async saveSettings() {
+         // 保存设置
+         const settings = {
+             telegram: this.telegramSettings,
+@@ -1101,18 +1151,25 @@ methods: {
+             s3: this.s3Settings,
+             discord: this.discordSettings,
+             huggingface: this.huggingfaceSettings,
+-            webdav: this.webdavSettings
++            webdav: this.webdavSettings,
++            ftp: this.ftpSettings
+         };
+-        fetchWithAuth('/api/manage/sysConfig/upload', {
+-            method: 'POST',
+-            headers: {
+-                'Content-Type': 'application/json'
+-            },
+-            body: JSON.stringify(settings)
+-        })
+-        .then(() => {
++        this.savingChannels = true;
++        try {
++            const response = await fetchWithAuth('/api/manage/sysConfig/upload', {
++                method: 'POST',
++                headers: { 'Content-Type': 'application/json' },
++                body: JSON.stringify(settings),
++            });
++            if (!response.ok) throw new Error('Channel settings could not be saved');
+             this.$message.success(this.$t('sysOthers.settingsSaved'));
+-        });
++            return true;
++        } catch {
++            this.$message.error(this.$t('sysUpload.settingsSaveFailed'));
++            return false;
++        } finally {
++            this.savingChannels = false;
++        }
+     },
+     // 获取容量统计（重新计算）
+     async refreshQuota() {
+@@ -1295,6 +1352,10 @@ mounted() {
+             }));
+         }
+         this.webdavSettings = data.webdav || { loadBalance: {}, channels: [] };
++        this.ftpSettings = {
++            channels: data.ftp?.channels || [],
++            loadBalance: data.ftp?.loadBalance || { enabled: false },
++        };
+         // 加载容量统计（仅读取，不重建索引）
+         this.loadQuotaStats();
+     })
+diff --git a/src/components/dashboard/FilterDropdown.vue b/src/components/dashboard/FilterDropdown.vue
+index ca6f47e44ed8237624844df89d3aec59d7e3f6f0..e2997bc93107e8a5f977cdb3bd209eae52abd691 100644
+--- a/src/components/dashboard/FilterDropdown.vue
++++ b/src/components/dashboard/FilterDropdown.vue
+@@ -179,6 +179,7 @@ export default {
+                 { label: 'Discord', value: 'Discord' },
+                 { label: 'HuggingFace', value: 'HuggingFace' },
+                 { label: 'WebDAV', value: 'WebDAV' },
++                { label: 'FTP / FTPS', value: 'FTP' },
+                 { label: this.$t('filter.externalLink'), value: 'External' }
+             ];
+         },
+diff --git a/src/components/upload/UploadForm.vue b/src/components/upload/UploadForm.vue
+index 3fa96ba3ee4912fade686cacb044350385a1b158..12c6b6f4fdbc0f66fcdfb124c30ec1e8fdb24e7a 100644
+--- a/src/components/upload/UploadForm.vue
++++ b/src/components/upload/UploadForm.vue
+@@ -543,8 +543,8 @@ methods: {
+         const fileItem = this.fileList.find(item => item.uid === file.file.uid)
+         const uploadChannel = fileItem?.uploadChannel || this.uploadChannel
+ 
+-        // 如果上传渠道为外链，直接使用外链上传
+-        if (uploadChannel === 'external') {
++        // 外链和 FTP/FTPS 都走普通上传。
++        if (uploadChannel === 'external' || uploadChannel === 'ftp') {
+             this.uploadSingleFile(file)
+             return
+         }
+diff --git a/src/components/upload/UploadSettingsDialog.vue b/src/components/upload/UploadSettingsDialog.vue
+index 0440b9d819242569eaf461c5e591a30425263a11..7c57bb12a1a2ac71d7f460a05252d4d5b4a6789a 100644
+--- a/src/components/upload/UploadSettingsDialog.vue
++++ b/src/components/upload/UploadSettingsDialog.vue
+@@ -44,7 +44,7 @@
+                     <span class="setting-label">{{ $t('uploadSettings.uploadDirectory') }}</span>
+                     <el-input :model-value="uploadFolder" @update:model-value="handleUploadFolderInput" :placeholder="$t('uploadSettings.uploadDirectoryPlaceholder')" class="setting-input"></el-input>
+                 </div>
+-                <div class="setting-item">
++                <div class="setting-item" v-if="uploadChannel !== 'ftp'">
+                     <span class="setting-label">
+                         {{ $t('uploadSettings.autoSwitch') }}
+                         <el-tooltip :content="$t('uploadSettings.autoSwitchTooltip')" placement="top">
+@@ -193,7 +193,8 @@ const CHANNEL_OPTIONS = [
+     { value: 's3', label: 'S3' },
+     { value: 'discord', label: 'DC' },
+     { value: 'huggingface', label: 'HF' },
+-    { value: 'webdav', label: 'WD' }
++    { value: 'webdav', label: 'WD' },
++    { value: 'ftp', label: 'FTP' }
+ ]
+ 
+ export default {
+diff --git a/src/locales/en.json b/src/locales/en.json
+index d38842a85bc51664436cf97a5e02c17b767481fa..5e5dbe3e01b87b5566913ea68571fe9711d9fb4e 100644
+--- a/src/locales/en.json
++++ b/src/locales/en.json
+@@ -648,6 +648,15 @@
+     "webdavHeadersInvalid": "Custom headers must be a valid JSON object",
+     "webdavCreateDirectory": "Auto Create Directories",
+     "webdavCreateDirectoryTip": "Create parent directories before uploading files",
++    "ftpBaseUrl": "FTP server URL",
++    "ftpBaseUrlPlaceholder": "For example, ftps://ftp.example.com:21/imgbed",
++    "ftpSecurity": "Connection security",
++    "ftpSecurityAuto": "Detect from URL",
++    "ftpSecurityPlain": "Plain FTP",
++    "ftpSecurityExplicit": "Explicit FTPS",
++    "ftpSecurityImplicit": "Implicit FTPS",
++    "ftpAddressInvalid": "Enter a valid ftp:// or ftps:// URL and provide credentials in the separate fields. An ftps:// URL requires encryption.",
++    "settingsSaveFailed": "Could not save channel settings. Check the settings and try again.",
+     "cancel": "Cancel",
+     "confirmAdd": "Confirm Add",
+     "detailDialogTitle": "Channel Details - {name}",
+diff --git a/src/locales/zh-CN.json b/src/locales/zh-CN.json
+index 0897656f4e5bb6886dba6e5163e32f0c41d6594a..74fa42494d416c621457e8a904aa5847ebd55e2a 100644
+--- a/src/locales/zh-CN.json
++++ b/src/locales/zh-CN.json
+@@ -654,6 +654,15 @@
+     "webdavHeadersInvalid": "自定义请求头必须是有效的 JSON 对象",
+     "webdavCreateDirectory": "自动创建目录",
+     "webdavCreateDirectoryTip": "上传文件前自动创建父级目录",
++    "ftpBaseUrl": "FTP 服务器地址",
++    "ftpBaseUrlPlaceholder": "例如 ftps://ftp.example.com:21/imgbed",
++    "ftpSecurity": "连接加密",
++    "ftpSecurityAuto": "根据地址自动选择",
++    "ftpSecurityPlain": "明文 FTP",
++    "ftpSecurityExplicit": "显式 FTPS",
++    "ftpSecurityImplicit": "隐式 FTPS",
++    "ftpAddressInvalid": "请输入有效的 ftp:// 或 ftps:// 地址，用户名和密码请分别填写。ftps:// 需要启用加密。",
++    "settingsSaveFailed": "未能保存渠道设置，请检查后重试。",
+     "cancel": "取消",
+     "confirmAdd": "确认添加",
+     "detailDialogTitle": "渠道详情 - {name}",
+diff --git a/src/views/AdminDashBoard.vue b/src/views/AdminDashBoard.vue
+index 77f0a815c05a6b2e975c2d8f6d4ed94705a7b746..f230ec10b4798b50de8ad0685e8b71eeb63877b0 100644
+--- a/src/views/AdminDashBoard.vue
++++ b/src/views/AdminDashBoard.vue
+@@ -608,7 +608,7 @@ data() {
+             listType: [],     // 黑白名单: 'White', 'Block', 'None'
+             label: [],         // 审查结果: 'normal', 'teen', 'adult'
+             fileType: [],      // 文件类型: 'image', 'video', 'audio', 'other'
+-            channel: [],       // 渠道类型: 'TelegramNew', 'CloudflareR2', 'S3', 'Discord', 'HuggingFace', 'WebDAV', 'External'
++            channel: [],       // 渠道类型: 'TelegramNew', 'CloudflareR2', 'S3', 'Discord', 'HuggingFace', 'WebDAV', 'FTP', 'External'
+             channelName: []    // 渠道名称: 动态获取
+         },
+         channelNameOptions: [], // 动态从文件列表中提取
+@@ -1080,7 +1080,8 @@ methods: {
+                     s3: 'S3',
+                     discord: 'Discord',
+                     huggingface: 'HuggingFace',
+-                    webdav: 'WebDAV'
++                    webdav: 'WebDAV',
++                    ftp: 'FTP / FTPS'
+                 };
+ 
+                 // 按类型提取渠道名称，channel.type是类型内部存储名称（可能根据版本有变化），type是类型对外名称
+diff --git a/test/README.md b/test/README.md
+index 06014eb50b0cbd689f20c04b62b1cf19aefd7db1..ccb752845a265c46c2297295664817f9494bf1f1 100644
+--- a/test/README.md
++++ b/test/README.md
+@@ -35,6 +35,7 @@ Production paths below are relative to `src/`; test helper links are relative to
+ | Page entry animation | [entryAnimation.test.js](entryAnimation.test.js) | `entry/entry-loader.js`, `components/upload/UploadForm.vue` | Separate entry targets for default and paste upload cards and the upload list; the complete nested-glass list fades from transparent to its original opacity without fading its toolbar twice; grouped cards share the same delay and movement, retaining full movement when space permits and sharing a shorter movement near the footer; repeated completion calls share one run, page exit cancels animations, and reduced motion reveals the page without animation. Element rectangles, glass styles and Web Animations are mocked; actual rendering and timing require browser checks |
+ | Shared file types | [fileTypes.test.js](fileTypes.test.js) | `utils/mimeTypes.js` | MIME normalization and parameter preservation, explicit-type precedence, generic/empty MIME inference, strict media categories, consistent Ogg handling, record/legacy-history inputs, basename suffixes and legacy preview categories without inventing MIME for ambiguous extensions; upload MIME completion preserves bytes, names, timestamps, queue IDs and directory paths |
+ | Upload preparation and file information | [upload.test.js](upload.test.js) | `components/upload/UploadForm.vue`, `components/upload/UploadFileItem.vue`, `utils/upload/directoryTraversal.js`, `utils/upload/urlBuilder.js`, `utils/upload/animatedImage.js` | Real upload preprocessing and history methods: MIME completion before compression, directory/queue preservation, RAW passthrough, explicit-type precedence and animated originals bypassing local and Telegram compression; original/final size tracking including WebP conversion, conversion-success tracking through compression with native/skipped/failed conversions excluded, normalized MIME labels, size formatting, actual size reductions with compact percentage labels beside the down-arrow icon and horizontal wheel scrolling at overflow boundaries; array/object upload results and HuggingFace commit results producing links/history, malformed-result rejection; directory traversal/fallbacks, result link formats, GIF frame parsing, bounded reads, WebP animation chunks and APNG frame counts |
++| FTP / FTPS channels | [ftpChannels.test.js](ftpChannels.test.js) | `components/config/FtpChannelFields.vue`, `components/config/SysCogUpload.vue`, `components/upload/UploadForm.vue` | Server address validation, adding a channel through upload settings, retaining the form after a failed save, and direct uploads above the generic multipart threshold |
+ | Reading and querying | [read.test.js](read.test.js) | `utils/fileManager.js` | Local cache round trips and isolation, corrupt-cache recovery, encoded query parameters, server counts, pagination, unindexed warnings and failed requests preserving the cache |
+ | Deletion | [delete.test.js](delete.test.js) | `utils/fileManager.js` | Local-cache file removal, idempotent missing-file removal and directory boundaries that preserve similarly named sibling folders |
+ | Updates and validation | [update.test.js](update.test.js) | `utils/fileManager.js`, `utils/fileIdValidator.js`, `utils/pathValidator.js` | Unique file/folder additions, moving cached views, storage-quota fallback, stale-cache removal and one-time warnings; invalid IDs and paths, Unicode names and final validation versus input-time validation |
+diff --git a/test/fileExpiry.test.js b/test/fileExpiry.test.js
+index b49c469061ec0a7a4b841c2bbd9bdb8ccfaadcd9..96b7df4c6ab4c90aca646785f2e8ed7c8bc87155 100644
+--- a/test/fileExpiry.test.js
++++ b/test/fileExpiry.test.js
+@@ -525,7 +525,8 @@ describe('file expiry', () => {
+             mounted = mountTemplate(SysCogUpload, 'src/components/config/SysCogUpload.vue', { t });
+             await flush();
+             const groups = mounted.findAll('.channel-group');
+-            expect(groups).toHaveLength(6);
++            expect(groups).toHaveLength(7);
++            expect(groups.at(-1).textContent).toContain('FTP / FTPS');
+             expect(groups.at(-1).nextElementSibling.dataset.stub).toBe('FileFormatSettings');
+             expect(groups.at(-1).nextElementSibling.nextElementSibling.dataset.stub).toBe('FileExpirySettings');
+         });
+diff --git a/test/ftpChannels.test.js b/test/ftpChannels.test.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..891a4c29b62f89475e65eafb83506614e5f78a47
+--- /dev/null
++++ b/test/ftpChannels.test.js
+@@ -0,0 +1,75 @@
++import { beforeEach, describe, expect, it, vi } from 'vitest';
++import FtpChannelFields from '@/components/config/FtpChannelFields.vue';
++import SysCogUpload from '@/components/config/SysCogUpload.vue';
++import UploadForm from '@/components/upload/UploadForm.vue';
++import fetchWithAuth from '@/utils/fetchWithAuth';
++
++vi.mock('@/utils/fetchWithAuth', () => ({ default: vi.fn() }));
++
++describe('FTP channel addresses', () => {
++    it.each([
++        ['ftp://storage.invalid/media', '', true],
++        ['ftps://storage.invalid:990/media', 'implicit', true],
++        ['ftps://storage.invalid/media', 'none', false],
++        ['ftp://user@storage.invalid/media', '', false],
++        ['ftp://storage.invalid:0/media', '', false],
++        ['https://storage.invalid/media', '', false],
++    ])('validates %s with security mode %s', (address, secure, valid) => {
++        const callback = vi.fn();
++        FtpChannelFields.methods.validateAddress.call({ modelValue: { secure }, $t: key => key }, null, address, callback);
++        expect(callback).toHaveBeenCalledTimes(1);
++        expect(callback.mock.calls[0][0] instanceof Error).toBe(!valid);
++    });
++});
++
++describe('saving an FTP channel', () => {
++    beforeEach(() => fetchWithAuth.mockReset());
++
++    it.each([200, 500])('handles an HTTP %i response from the settings API', async (status) => {
++        fetchWithAuth.mockResolvedValue(new Response(null, { status }));
++        let completion;
++        const vm = {
++            ...SysCogUpload.data(),
++            ...SysCogUpload.methods,
++            $t: key => key,
++            $message: { success: vi.fn(), error: vi.fn() },
++            $refs: { addForm: { validate(callback) { completion = callback(true); } } },
++            showAddDialog: true,
++            newChannel: {
++                type: 'ftp', name: 'media', baseUrl: 'ftps://storage.invalid/media',
++                username: '', password: '', secure: 'explicit', createDirectory: false,
++            },
++        };
++
++        vm.confirmAddChannel();
++        await completion;
++
++        const [[url, request]] = fetchWithAuth.mock.calls;
++        expect(url).toBe('/api/manage/sysConfig/upload');
++        expect(request.method).toBe('POST');
++        const [channel] = JSON.parse(request.body).ftp.channels;
++        expect(channel).toMatchObject({
++            type: 'ftp', name: 'media', baseUrl: 'ftps://storage.invalid/media',
++            username: 'anonymous', secure: 'explicit', createDirectory: false, enabled: true,
++        });
++        expect(vm.ftpSettings.channels).toEqual(status === 200 ? [channel] : []);
++        expect(vm.showAddDialog).toBe(status !== 200);
++        expect(vm.$message.error).toHaveBeenCalledTimes(status === 200 ? 0 : 1);
++    });
++});
++
++it('uploads a large FTP file in a single request', () => {
++    const file = { file: { uid: 'file', size: 25 * 1024 * 1024 } };
++    const vm = {
++        fileList: [{ uid: 'file', uploadChannel: 'ftp' }],
++        activeUploads: 0,
++        maxConcurrentUploads: 1,
++        uploadSingleFile: vi.fn(),
++        uploadFileInChunks: vi.fn(),
++    };
++
++    UploadForm.methods.uploadFile.call(vm, file);
++
++    expect(vm.uploadSingleFile).toHaveBeenCalledWith(file);
++    expect(vm.uploadFileInChunks).not.toHaveBeenCalled();
++});

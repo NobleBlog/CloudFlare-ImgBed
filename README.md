@@ -124,7 +124,7 @@ The documentation covers deployment, storage configuration, feature usage, RESTf
 
 ### FTP / FTPS on `custom/ftp`
 
-- **FTP storage** supports plain FTP, explicit FTPS, and implicit FTPS on Workers, Pages, and Docker. Set `FTP_BASE_URL` and provide `FTP_USERNAME` and `FTP_PASSWORD` through your deployment settings. The server must allow passive connections. This channel uses ordinary uploads and has a request size limit determined by the deployment platform.
+- **FTP storage** supports plain FTP, explicit FTPS, and implicit FTPS on Workers, Pages, and Docker. Add an **FTP / FTPS** channel under **System Settings → Upload Settings → Add Channel**, or set `FTP_BASE_URL`, `FTP_USERNAME`, and `FTP_PASSWORD` through your deployment settings. The server must allow passive connections. This channel uses ordinary uploads and has a request size limit determined by the deployment platform.
 - **Metadata storage** uses D1 or KV on Cloudflare and SQLite on Docker. For D1, bind an initialized database as `img_d1`.
 - **Deployment** uses this branch as the source. Use the Worker configuration in `deploy/worker/wrangler.toml`, select this branch in Cloudflare Pages, or build the Docker image from this checkout. [Configuration and deployment guide (Chinese)](readme/ftp-zh.md)
 

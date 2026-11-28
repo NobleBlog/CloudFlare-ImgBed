@@ -126,7 +126,7 @@ https://github.com/user-attachments/assets/5de3b74c-7d55-44f0-834e-0728e4c3e873
 
 ### `custom/ftp` 分支的 FTP / FTPS 支持
 
-- **FTP / FTPS** 支持明文、显式 TLS 和隐式 TLS，适用于 Workers、Pages 和 Docker。通过部署环境或管理 API 配置。FTP 渠道使用普通上传，服务端需开放被动数据端口。
+- **FTP / FTPS** 支持明文、显式 TLS 和隐式 TLS，适用于 Workers、Pages 和 Docker。可在 **后台 → 系统设置 → 上传设置 → 添加渠道** 里配置，也支持部署环境变量。FTP 渠道使用普通上传，服务端需开放被动数据端口。
 - **文件元数据和站点设置**在 Cloudflare 上使用 D1 或 KV，在 Docker 上使用 SQLite。Cloudflare D1 的绑定名为 `img_d1`。
 - **部署**时使用 `custom/ftp` 分支。可通过 Wrangler 部署 Workers、在 Pages 选用该分支，或从该分支构建 Docker 镜像。 [完整配置、部署步骤与限制](readme/ftp-zh.md)
 

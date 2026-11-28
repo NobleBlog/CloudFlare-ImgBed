@@ -2,7 +2,9 @@
 
 ## 使用 FTP 或 FTPS 存放文件
 
-可在 Workers、Pages 或 Docker 设置以下变量。地址中的路径是远端 FTP 账号可见的文件根目录。
+在 **后台 → 系统设置 → 上传设置 → 添加渠道** 中选择 **FTP / FTPS**。填写渠道名称、服务器地址、加密模式和账号密码，保存后即可在该页面启用、编辑或删除渠道。地址中的路径是远端 FTP 账号可见的文件根目录。上传页也可在 **上传设置 → 上传渠道** 中选择 **FTP**，加密方式由所选渠道的配置决定。
+
+如需通过部署配置定义固定渠道，可在 Workers、Pages 或 Docker 设置以下变量。
 
 | 变量 | 示例 |
 | --- | --- |
@@ -22,7 +24,7 @@ curl -H "Authorization: Bearer $IMGBED_TOKEN" \
   'https://imgbed.example.com/upload?uploadChannel=ftps&channelName=FTP_env'
 ```
 
-`uploadChannel=ftp` 接受任意配置的 FTP 或 FTPS 渠道，`uploadChannel=ftps` 仅接受使用 TLS 的渠道。可在系统设置的页面配置中把 **默认上传渠道** 设为 `FTP / FTPS`。随附的前端未加入专用 FTP 渠道编辑表单，批量配置可通过管理员接口完成。先 GET `/api/manage/sysConfig/upload` 读取设置，在完整对象中设置 `ftp.channels`，再 POST 到同一个地址。数据库中的渠道需要唯一的 `name`，并接受 `baseUrl`、`username`、`password`、`secure`、`enabled` 和 `createDirectory` 字段。已有渠道应保留原名，以便历史文件继续找到对应的远端。
+`uploadChannel=ftp` 接受任意配置的 FTP 或 FTPS 渠道，`uploadChannel=ftps` 仅接受使用 TLS 的渠道。可在系统设置的页面配置中把 **默认上传渠道** 设为 `FTP / FTPS`。批量配置可通过管理员接口完成。先 GET `/api/manage/sysConfig/upload` 读取设置，在完整对象中设置 `ftp.channels`，再 POST 到同一个地址。数据库中的渠道需要唯一的 `name`，并接受 `baseUrl`、`username`、`password`、`secure`、`enabled` 和 `createDirectory` 字段。已有渠道应保留原名，以便历史文件继续找到对应的远端。
 
 ## 配置数据库
 
