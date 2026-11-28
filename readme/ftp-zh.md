@@ -1,4 +1,4 @@
-# FTP、FTPS 和 Hyperdrive MariaDB
+# FTP 和 FTPS
 
 ## 使用 FTP 或 FTPS 存放文件
 
@@ -24,13 +24,9 @@ curl -H "Authorization: Bearer $IMGBED_TOKEN" \
 
 `uploadChannel=ftp` 接受任意配置的 FTP 或 FTPS 渠道，`uploadChannel=ftps` 仅接受使用 TLS 的渠道。可在系统设置的页面配置中把 **默认上传渠道** 设为 `FTP / FTPS`。随附的前端未加入专用 FTP 渠道编辑表单，批量配置可通过管理员接口完成。先 GET `/api/manage/sysConfig/upload` 读取设置，在完整对象中设置 `ftp.channels`，再 POST 到同一个地址。数据库中的渠道需要唯一的 `name`，并接受 `baseUrl`、`username`、`password`、`secure`、`enabled` 和 `createDirectory` 字段。已有渠道应保留原名，以便历史文件继续找到对应的远端。
 
-## 通过 Hyperdrive 连接 MariaDB
+## 配置数据库
 
-1. 创建专用 MariaDB 数据库。在 Cloudflare 绑定生效前，把 [`database/mariadb.sql`](../database/mariadb.sql) 导入目标库。运行账号需能对该库中的图床表执行 `SELECT`、`INSERT`、`UPDATE` 和 `DELETE`。
-2. 创建 MySQL 类型的 Hyperdrive 配置，使用 MariaDB 的连接信息和 Cloudflare 支持的 TLS 配置。关闭 Hyperdrive 查询缓存，确保会话、权限和文件设置的读取能立即看到写入。 [Cloudflare 查询缓存](https://developers.cloudflare.com/hyperdrive/concepts/query-caching/#disable-caching)
-3. 在 Workers 或 Pages 添加名为 `img_hyperdrive` 的绑定，使用兼容日期 `2024-09-23` 或更新的日期，并启用 `nodejs_compat`。使用本仓库的 Workers GitHub Actions 时，设置仓库 Secret `HYPERDRIVE_ID` 即可生成绑定，手动部署时可在 [`deploy/worker/wrangler.toml`](../deploy/worker/wrangler.toml) 中填写配置 ID。 [Cloudflare MySQL 配置](https://developers.cloudflare.com/hyperdrive/examples/connect-to-mysql/)
-
-配置了 `img_hyperdrive` 时，Cloudflare 环境优先读取 MariaDB。这个绑定只保存文件元数据、索引和站点设置。切换前请备份旧数据库。已有 SQLite、D1 或 KV 记录需要单独迁移，直接绑定空库会从空站点开始。Docker 继续使用本地 SQLite。
+Cloudflare 部署时配置 `img_d1`（D1）或 `img_url`（KV）来保存文件元数据和站点设置。新建的 D1 库需先执行 [`database/init.sql`](../database/init.sql)，已初始化的图床库可直接绑定。Pages 的 Production 和 Preview 分别配置绑定，FTP 文件内容保存在远端。Docker 使用本地 SQLite。
 
 ## 部署 `custom/ftp`
 

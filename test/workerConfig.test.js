@@ -16,7 +16,7 @@ describe('Worker deployment config', function () {
 
     function generate(config, extra = {}) {
         const env = { ...process.env };
-        for (const key of ['WRANGLER_CONFIG', 'WORKER_NAME', 'WORKER_VARS', 'D1_DATABASE_ID', 'KV_NAMESPACE_ID', 'HYPERDRIVE_ID', 'R2_BUCKET_NAME', 'EXPIRY_CLEANUP_CRON']) {
+        for (const key of ['WRANGLER_CONFIG', 'WORKER_NAME', 'WORKER_VARS', 'D1_DATABASE_ID', 'KV_NAMESPACE_ID', 'R2_BUCKET_NAME', 'EXPIRY_CLEANUP_CRON']) {
             delete env[key];
         }
         Object.assign(env, { RUNNER_TEMP: directory, GITHUB_OUTPUT: join(directory, 'outputs'), ...extra });
@@ -56,19 +56,19 @@ binding = "IMAGES"
             limits: { cpu_ms: 10000 },
             placement: { mode: 'smart' },
         }), {
-            D1_DATABASE_ID: 'database-test', KV_NAMESPACE_ID: 'kv-test', R2_BUCKET_NAME: 'bucket-test', HYPERDRIVE_ID: 'hyperdrive-test',
+            D1_DATABASE_ID: 'database-test', KV_NAMESPACE_ID: 'kv-test', R2_BUCKET_NAME: 'bucket-test',
             EXPIRY_CLEANUP_CRON: '*/30 * * * *',
             WORKER_VARS: JSON.stringify({ TEXT: 'text-value', SECRET: { value: 'secret-value', type: 'secret' } }),
         });
         assert.equal(result.status, 0, result.stderr);
         assert.ok(result.toml.startsWith('"workers_dev" = false\nname = '));
         assert.ok(result.toml.endsWith('\n["observability"]\n"enabled" = true\n"head_sampling_rate" = 0.5\n\n["observability"."logs"]\n"enabled" = true\n\n["limits"]\n"cpu_ms" = 10000\n\n["placement"]\n"mode" = "smart"\n'));
-        for (const section of ['[[d1_databases]]', '[[kv_namespaces]]', '[[r2_buckets]]', '[[hyperdrive]]\nbinding = "img_hyperdrive"\nid = "hyperdrive-test"', '[triggers]\ncrons = ["*/30 * * * *"]', '[vars]\n# Secret 类型的变量在部署后单独上传，不写入此配置。\n"TEXT" = "text-value"']) {
+        for (const section of ['[[d1_databases]]', '[[kv_namespaces]]', '[[r2_buckets]]', '[triggers]\ncrons = ["*/30 * * * *"]', '[vars]\n# Secret 类型的变量在部署后单独上传，不写入此配置。\n"TEXT" = "text-value"']) {
             assert.ok(result.toml.includes(section), section);
         }
         assert.equal(result.toml.includes('secret-value'), false);
         assert.deepEqual(JSON.parse(readFileSync(join(directory, 'worker-secrets.json'), 'utf8')), { SECRET: 'secret-value' });
-        for (const value of ['text-value', 'secret-value', 'hyperdrive-test', 'smart', 'workers_dev', 'head_sampling_rate']) {
+        for (const value of ['text-value', 'secret-value', 'smart', 'workers_dev', 'head_sampling_rate']) {
             assert.equal((result.stdout + result.stderr).includes(value), false, value);
         }
     });
@@ -80,7 +80,7 @@ binding = "IMAGES"
         assert.equal(result.stdout.includes('quote'), false);
     });
 
-    for (const key of ['name', 'main', 'compatibility_date', 'compatibility_flags', 'assets', 'images', 'd1_databases', 'kv_namespaces', 'hyperdrive', 'r2_buckets', 'vars', 'triggers']) {
+    for (const key of ['name', 'main', 'compatibility_date', 'compatibility_flags', 'assets', 'images', 'd1_databases', 'kv_namespaces', 'r2_buckets', 'vars', 'triggers']) {
         it(`rejects managed key ${key} before writing any output`, () => {
             const result = generate(JSON.stringify({ [key]: 'sensitive-value' }));
             assert.notEqual(result.status, 0);

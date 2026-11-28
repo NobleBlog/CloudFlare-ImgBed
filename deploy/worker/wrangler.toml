@@ -1,7 +1,7 @@
 # Cloudflare Workers 部署配置
 # 使用方式: npx wrangler deploy --config deploy/worker/wrangler.toml
 #
-# 部署前配置一个数据库绑定（D1、KV 或 Hyperdrive）。
+# 部署前配置一个数据库绑定（D1 或 KV）。
 # 使用 R2 存储渠道时，填写 R2 的 bucket_name。
 # 普通环境变量在 [vars] 中配置，敏感值使用 wrangler secret put/bulk。
 #
@@ -42,8 +42,4 @@ binding = "IMAGES"
 
 # [[kv_namespaces]]
 # binding = "img_url"
-# id = ""
-
-# [[hyperdrive]]
-# binding = "img_hyperdrive"
 # id = ""

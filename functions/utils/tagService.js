@@ -1,4 +1,4 @@
-import { getDatabase, checkDatabaseConfig } from './databaseAdapter.js';
+import { getDatabase } from './databaseAdapter.js';
 import { batchAddFilesToIndex } from './indexManager.js';
 import { cleanPersistedMetadata } from './metadata/metadataSecurity.js';
 import { mergeTags, validateTag } from './tagHelpers.js';
@@ -50,7 +50,7 @@ export async function applyTagItems(context, items, action = 'add', limits = {})
             const tags = mergeTags(record.metadata.Tags || [], item.tags, action);
             const metadata = cleanPersistedMetadata({ ...record.metadata, Tags: tags });
             const changed = JSON.stringify(record.metadata.Tags || []) !== JSON.stringify(tags);
-            if (context.env.img_url && checkDatabaseConfig(context.env).usingKV && encoder.encode(JSON.stringify(metadata)).length > 1024) throw new APIError('METADATA_TOO_LARGE', 'File metadata exceeds the KV 1 KB limit. Reduce the selected tags.', 413);
+            if (context.env.img_url && encoder.encode(JSON.stringify(metadata)).length > 1024) throw new APIError('METADATA_TOO_LARGE', 'File metadata exceeds the KV 1 KB limit. Reduce the selected tags.', 413);
             if (changed) {
                 await db.put(item.fileId, record.value, { metadata });
                 const dir = metadata.Directory || item.fileId.slice(0, Math.max(0, item.fileId.lastIndexOf('/')));

@@ -39,12 +39,12 @@ export async function onRequestGet(context) {
 
   try {
     const config = checkDatabaseConfig(env);
-    const chunkSize = config.usingSql ? INDEX_CHUNK_SIZE_D1 : INDEX_CHUNK_SIZE_KV;
+    const chunkSize = config.usingD1 ? INDEX_CHUNK_SIZE_D1 : INDEX_CHUNK_SIZE_KV;
 
     return jsonResponse({
       success: true,
       chunkSize,
-      databaseType: config.usingHyperdrive ? 'mariadb' : config.usingD1 ? 'd1' : 'kv',
+      databaseType: config.usingD1 ? 'd1' : 'kv',
     });
   } catch (error) {
     return jsonResponse({ success: false, error: error.message }, 500);

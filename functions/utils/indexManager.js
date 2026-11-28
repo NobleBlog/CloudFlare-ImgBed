@@ -56,7 +56,7 @@ const BATCH_SIZE = 10; // 批量处理大小
  */
 export function getIndexChunkSize(env) {
     const config = checkDatabaseConfig(env);
-    return config.usingSql ? INDEX_CHUNK_SIZE_D1 : INDEX_CHUNK_SIZE_KV;
+    return config.usingD1 ? INDEX_CHUNK_SIZE_D1 : INDEX_CHUNK_SIZE_KV;
 }
 
 /**

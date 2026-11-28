@@ -5,17 +5,6 @@
 class D1Database {
     constructor(db) {
         this.db = db;
-        this.mariaDB = db.dialect === 'mariadb';
-        this.expiry = this.mariaDB ? 'expires_at' : "json_extract(metadata, '$.ExpiresAt')";
-        this.retryAt = this.mariaDB ? 'expiry_cleanup_retry_at' : "json_extract(metadata, '$.ExpiryCleanupRetryAt')";
-        this.expiryVersion = this.mariaDB
-            ? "CAST(JSON_VALUE(metadata, '$.TimeStamp') AS SIGNED) <=> ?"
-            : "json_extract(metadata, '$.TimeStamp') IS ?";
-    }
-
-    prefixQuery(column, prefix) {
-        if (this.mariaDB) return [`${column} LIKE ? ESCAPE '!'`, prefix.replace(/[!%_]/g, '!$&') + '%'];
-        return [`${column} LIKE ?`, prefix + '%'];
     }
 }
 
@@ -33,7 +22,7 @@ D1Database.prototype.putFile = function(fileId, value, options) {
     var extractedFields = this.extractMetadataFields(metadata);
     
     var stmt = this.db.prepare(
-        'REPLACE INTO files (' +
+        'INSERT OR REPLACE INTO files (' +
         'id, value, metadata, file_name, file_type, file_size, ' +
         'upload_ip, upload_address, list_type, timestamp, ' +
         'label, directory, channel, channel_name, ' +
@@ -107,9 +96,8 @@ D1Database.prototype.listFiles = function(options) {
     var params = [];
     
     if (prefix) {
-        const [condition, parameter] = this.prefixQuery('id', prefix);
-        query += ' WHERE ' + condition;
-        params.push(parameter);
+        query += ' WHERE id LIKE ?';
+        params.push(prefix + '%');
     }
     
     if (cursor) {
@@ -153,8 +141,9 @@ D1Database.prototype.listFiles = function(options) {
  */
 D1Database.prototype.listExpiredFiles = function(now, limit) {
     var stmt = this.db.prepare(
-        `SELECT id, value, metadata FROM files WHERE ${this.expiry} <= ? ` +
-        `AND COALESCE(${this.retryAt}, 0) <= ? ORDER BY ${this.expiry} LIMIT ?`
+        "SELECT id, value, metadata FROM files WHERE json_extract(metadata, '$.ExpiresAt') <= ? " +
+        "AND COALESCE(json_extract(metadata, '$.ExpiryCleanupRetryAt'), 0) <= ? " +
+        "ORDER BY json_extract(metadata, '$.ExpiresAt') LIMIT ?"
     );
     return stmt.bind(now, now, limit).all().then(function(response) {
         return (response.results || []).map(function(row) {
@@ -173,7 +162,8 @@ D1Database.prototype.listExpiredFiles = function(now, limit) {
  */
 D1Database.prototype.deleteExpiredFileIfUnchanged = function(fileId, expiresAt, timeStamp) {
     var stmt = this.db.prepare(
-        `DELETE FROM files WHERE id = ? AND ${this.expiry} = ? AND ${this.expiryVersion}`
+        "DELETE FROM files WHERE id = ? AND json_extract(metadata, '$.ExpiresAt') = ? " +
+        "AND json_extract(metadata, '$.TimeStamp') IS ?"
     );
     return stmt.bind(fileId, expiresAt, timeStamp === undefined ? null : timeStamp).run().then(function(result) {
         return Boolean(result && result.meta && result.meta.changes > 0);
@@ -187,7 +177,7 @@ D1Database.prototype.deleteExpiredFileIfUnchanged = function(fileId, expiresAt, 
 D1Database.prototype.deferExpiredFileCleanup = function(fileId, expiresAt, timeStamp, retryAt) {
     var stmt = this.db.prepare(
         "UPDATE files SET metadata = json_set(metadata, '$.ExpiryCleanupRetryAt', ?) " +
-        `WHERE id = ? AND ${this.expiry} = ? AND ${this.expiryVersion}`
+        "WHERE id = ? AND json_extract(metadata, '$.ExpiresAt') = ? AND json_extract(metadata, '$.TimeStamp') IS ?"
     );
     return stmt.bind(retryAt, fileId, expiresAt, timeStamp === undefined ? null : timeStamp).run();
 };
@@ -197,7 +187,8 @@ D1Database.prototype.deferExpiredFileCleanup = function(fileId, expiresAt, timeS
  */
 D1Database.prototype.countExpiredFiles = function(now) {
     var stmt = this.db.prepare(
-        `SELECT COUNT(*) AS count FROM files WHERE ${this.expiry} <= ? AND COALESCE(${this.retryAt}, 0) <= ?`
+        "SELECT COUNT(*) AS count FROM files WHERE json_extract(metadata, '$.ExpiresAt') <= ? " +
+        "AND COALESCE(json_extract(metadata, '$.ExpiryCleanupRetryAt'), 0) <= ?"
     );
     return stmt.bind(now, now).first().then(function(result) {
         return result ? Number(result.count) : 0;
@@ -215,7 +206,7 @@ D1Database.prototype.putSetting = function(key, value, category) {
     }
     
     var stmt = this.db.prepare(
-        'REPLACE INTO settings (`key`, value, category) VALUES (?, ?, ?)'
+        'INSERT OR REPLACE INTO settings (key, value, category) VALUES (?, ?, ?)'
     );
     
     return stmt.bind(key, value, category).run();
@@ -225,7 +216,7 @@ D1Database.prototype.putSetting = function(key, value, category) {
  * 获取设置 (替代 KV.get)
  */
 D1Database.prototype.getSetting = function(key) {
-    var stmt = this.db.prepare('SELECT value FROM settings WHERE `key` = ?');
+    var stmt = this.db.prepare('SELECT value FROM settings WHERE key = ?');
     return stmt.bind(key).first().then(function(result) {
         return result ? result.value : null;
     });
@@ -235,7 +226,7 @@ D1Database.prototype.getSetting = function(key) {
  * 删除设置 (替代 KV.delete)
  */
 D1Database.prototype.deleteSetting = function(key) {
-    var stmt = this.db.prepare('DELETE FROM settings WHERE `key` = ?');
+    var stmt = this.db.prepare('DELETE FROM settings WHERE key = ?');
     return stmt.bind(key).run();
 };
 
@@ -248,23 +239,22 @@ D1Database.prototype.listSettings = function(options) {
     var limit = options.limit || 1000;
     var cursor = options.cursor || null;
 
-    var query = 'SELECT `key`, value FROM settings';
+    var query = 'SELECT key, value FROM settings';
     var params = [];
 
     if (prefix) {
-        const [condition, parameter] = this.prefixQuery('`key`', prefix);
-        query += ' WHERE ' + condition;
-        params.push(parameter);
+        query += ' WHERE key LIKE ?';
+        params.push(prefix + '%');
     }
 
     // 与 listFiles 一致返回 cursor，否则超过 limit 的键（如大量会话）会让后面的设置永远读不到
     if (cursor) {
         query += prefix ? ' AND' : ' WHERE';
-        query += ' `key` > ?';
+        query += ' key > ?';
         params.push(cursor);
     }
 
-    query += ' ORDER BY `key` LIMIT ?';
+    query += ' ORDER BY key LIMIT ?';
     params.push(limit + 1);
 
     var stmt = this.db.prepare(query);
@@ -300,7 +290,7 @@ D1Database.prototype.listSettings = function(options) {
  */
 D1Database.prototype.putIndexOperation = function(operationId, operation) {
     var stmt = this.db.prepare(
-        'REPLACE INTO index_operations (id, type, timestamp, data) VALUES (?, ?, ?, ?)'
+        'INSERT OR REPLACE INTO index_operations (id, type, timestamp, data) VALUES (?, ?, ?, ?)'
     );
     
     return stmt.bind(
