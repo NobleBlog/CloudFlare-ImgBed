@@ -200,7 +200,11 @@ export class FTPAPI {
 
     async putFile(key, file) {
         const path = this.path(key);
-        const temporary = `${path.slice(0, path.lastIndexOf('/') + 1)}.imgbed-${crypto.randomUUID()}`;
+        const directoryEnd = path.lastIndexOf('/') + 1;
+        const extensionStart = path.lastIndexOf('.');
+        const extension = extensionStart > directoryEnd && extensionStart < path.length - 1 ? path.slice(extensionStart) : '';
+        // Some FTP backends validate the extension when the temporary upload is committed.
+        const temporary = `${path.slice(0, directoryEnd)}imgbed-upload-${crypto.randomUUID()}${extension}`;
         let started = false;
         try {
             await this.withConnection(async connection => {
