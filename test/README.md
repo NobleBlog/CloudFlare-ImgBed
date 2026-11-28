@@ -15,6 +15,8 @@ npm run test:server
 npm run build:pages
 ```
 
+CI also rebundles the generated Pages Worker without compatibility flags on the bundling command to cover the Pages upload step.
+
 `npm test` requires neither a running server nor cloud credentials. Tests use isolated in-memory databases and storage doubles. Worker configuration tests run a copy of the generator in a temporary directory and remove it after each test. They do not read or write application data in `data/` or contact real storage services.
 
 Run a single module or filter by a test name:

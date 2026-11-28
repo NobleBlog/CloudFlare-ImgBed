@@ -44,3 +44,6 @@ jobs:
 
       - name: Build Pages Functions
         run: npm run build:pages
+
+      - name: Check Pages upload bundling
+        run: npx --no-install wrangler pages functions build --build-output-directory data/pages-build --compatibility-date 2024-09-23 --outdir data/ci-pages-upload
