@@ -2762,20 +2762,21 @@ index a7e062544c7e4f041165d325a4a04ad84f3b5d49..4570829c9246feb9bac5a8663ee22087
 -}
 -</style>
 diff --git a/src/components/ToggleDark.vue b/src/components/ToggleDark.vue
-index 90343c765a2abc3ac0d066cf4fa34cb54d08caa7..cf33f6a74ff6fa0cb1a5c4117137175e897b1505 100644
+index 90343c765a2abc3ac0d066cf4fa34cb54d08caa7..0fb5b592873f4088dc46c0d69169e142be2fd250 100644
 --- a/src/components/ToggleDark.vue
 +++ b/src/components/ToggleDark.vue
-@@ -1,6 +1,8 @@
+@@ -1,6 +1,9 @@
  <template>
 -    <div
 +    <button
        id="themeToggle"
++      class="ef-theme-toggle ef-chamfer"
 +      type="button"
 +      :aria-label="$t(isAuto ? 'theme.autoMode' : isDark ? 'theme.darkMode' : 'theme.lightMode')"
        @click="handleToggleClick"
      >
        <transition name="icon-fade" mode="out-in">
-@@ -54,7 +56,7 @@
+@@ -54,7 +57,7 @@
            style="font-size: 1.5em; color: var(--theme-toggle-color);" 
          />
        </transition>
@@ -2784,21 +2785,33 @@ index 90343c765a2abc3ac0d066cf4fa34cb54d08caa7..cf33f6a74ff6fa0cb1a5c4117137175e
  </template>
    
  <script>
+@@ -100,7 +103,7 @@ export default {
+   justify-content: center;
+   width: 2.5rem;
+   height: 2.5rem;
+-  border-radius: 12px;
++  border-radius: 0;
+   background-color: var(--glass-bg);
+   box-shadow: none;
+   transition: background-color 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
 diff --git a/src/components/config/SysConfigTabs.vue b/src/components/config/SysConfigTabs.vue
-index 8d497ea6a447b3976d8e3e54a9dce6b67b59dbdf..9ce342191ddc65ca4dac98d1688e6aaad11c9714 100644
+index 8d497ea6a447b3976d8e3e54a9dce6b67b59dbdf..14a5db2629f11ec5793e0ef9867bc98549a7bf8a 100644
 --- a/src/components/config/SysConfigTabs.vue
 +++ b/src/components/config/SysConfigTabs.vue
 @@ -1,11 +1,14 @@
  <template>
  <div class="sidebar-container" ref="sidebar" :class="{ 'is-collapsed': isCollapse }" :style="sidebarStyle">
-     <div class="menu-list">
+-    <div class="menu-list">
 -        <div 
++    <nav class="menu-list" :aria-label="$t('dashboardTabs.systemSettings')">
 +        <button
 +            type="button"
              v-for="item in menuItems" 
              :key="item.index"
-             class="menu-item"
-             :class="{ 'is-active': activeIndex === item.index }"
+-            class="menu-item"
+-            :class="{ 'is-active': activeIndex === item.index }"
++            class="menu-item ef-nav-item"
++            :class="{ 'is-current': activeIndex === item.index }"
 +            :aria-current="activeIndex === item.index ? 'page' : undefined"
 +            :title="$t(item.titleKey)"
              @click="handleSelect(item.index)"
@@ -2809,11 +2822,12 @@ index 8d497ea6a447b3976d8e3e54a9dce6b67b59dbdf..9ce342191ddc65ca4dac98d1688e6aaa
              </span>
              <span class="menu-text">{{ $t(item.titleKey) }}</span>
 -        </div>
+-    </div>
 +        </button>
-     </div>
++    </nav>
  
 -    <div class="toggle-button" @click="toggleCollapse">
-+    <button type="button" class="toggle-button" :aria-expanded="!isCollapse"
++    <button type="button" class="toggle-button ef-chamfer" :aria-expanded="!isCollapse"
 +        :aria-label="$t(isCollapse ? 'desk.expand' : 'desk.collapse')" @click="toggleCollapse">
          <font-awesome-icon :icon="isCollapse ? 'angle-double-right' : 'angle-double-left'"></font-awesome-icon>
 -    </div>
@@ -2821,6 +2835,55 @@ index 8d497ea6a447b3976d8e3e54a9dce6b67b59dbdf..9ce342191ddc65ca4dac98d1688e6aaa
  </div>
  </template>
  
+@@ -143,39 +147,6 @@ beforeUnmount() {
+     padding: 8px;
+ }
+ 
+-.menu-item {
+-    display: flex;
+-    align-items: center;
+-    justify-content: flex-start;
+-    padding: 0 12px 0 0;
+-    height: 42px;
+-    box-sizing: border-box;
+-    border-radius: 10px;
+-    cursor: pointer;
+-    transition: background 0.2s ease, color 0.2s ease;
+-    color: var(--admin-container-color, #333);
+-    gap: 0;
+-    overflow: hidden;
+-}
+-
+-.menu-item:hover {
+-    background: color-mix(in srgb, var(--el-text-color-primary) 6%, transparent);
+-}
+-
+-html.dark .menu-item:hover {
+-    background: color-mix(in srgb, var(--el-text-color-primary) 10%, transparent);
+-}
+-
+-.menu-item.is-active {
+-    background: color-mix(in srgb, var(--primary-color) 20%, transparent);
+-    color: var(--primary-color);
+-}
+-
+-html.dark .menu-item.is-active {
+-    background: color-mix(in srgb, var(--primary-color) 30%, transparent);
+-    color: var(--el-text-color-primary);
+-}
+-
+ .menu-icon {
+     display: grid;
+     place-items: center;
+@@ -198,8 +169,6 @@ html.dark .menu-item.is-active {
+     align-items: center;
+     height: 20px;
+     line-height: 20px;
+-    font-size: 14px;
+-    font-weight: 500;
+     white-space: nowrap;
+     overflow: hidden;
+     opacity: 1;
 diff --git a/src/components/dashboard/AdminHeader.vue b/src/components/dashboard/AdminHeader.vue
 index 4b31fdbeaa36bad53fb18f7348572e9692b3b232..4871b311c739d6e78f67dccfddde5724e58cc76f 100644
 --- a/src/components/dashboard/AdminHeader.vue
@@ -2894,6 +2957,205 @@ index 4b31fdbeaa36bad53fb18f7348572e9692b3b232..4871b311c739d6e78f67dccfddde5724
          this.headerResizeObserver.disconnect();
          window.removeEventListener('resize', this.updateViewport);
      }
+diff --git a/src/components/dashboard/AdminHeaderActions.vue b/src/components/dashboard/AdminHeaderActions.vue
+index 94032d0295e562354df2817f7088adb5d5455183..8f4e144a9fb432126b42754828274a3bf3115b01 100644
+--- a/src/components/dashboard/AdminHeaderActions.vue
++++ b/src/components/dashboard/AdminHeaderActions.vue
+@@ -1,6 +1,6 @@
+ <template>
+     <div class="admin-header-actions">
+-        <AdminToggleDark class="admin-header-control" />
++        <ToggleDark class="admin-header-control" />
+         <LanguageSwitcher class="admin-header-control" />
+         <el-tooltip v-if="showLinkFormat" :disabled="disableTooltip" :content="$t('dashboard.linkFormat')" placement="bottom" :show-after="1000">
+             <button class="admin-header-control" type="button" :aria-label="$t('dashboard.linkFormat')" @click="$emit('link-format')">
+@@ -16,12 +16,12 @@
+ </template>
+ 
+ <script>
+-import AdminToggleDark from './AdminToggleDark.vue';
++import ToggleDark from '@/components/ToggleDark.vue';
+ import LanguageSwitcher from '@/components/LanguageSwitcher.vue';
+ 
+ export default {
+     name: 'AdminHeaderActions',
+-    components: { AdminToggleDark, LanguageSwitcher },
++    components: { ToggleDark, LanguageSwitcher },
+     props: {
+         showLinkFormat: Boolean,
+         disableTooltip: Boolean
+@@ -49,7 +49,7 @@ export default {
+     height: var(--admin-header-action-size, 32px);
+     padding: 0;
+     border: 0;
+-    border-radius: 6px;
++    border-radius: 0;
+     color: var(--admin-theme-toggle-color);
+     background: transparent !important;
+     backdrop-filter: none !important;
+diff --git a/src/components/dashboard/AdminToggleDark.vue b/src/components/dashboard/AdminToggleDark.vue
+deleted file mode 100644
+index 92971df67efb44ed75f09d7802b9416f46e81d4b..0000000000000000000000000000000000000000
+--- a/src/components/dashboard/AdminToggleDark.vue
++++ /dev/null
+@@ -1,156 +0,0 @@
+-<template>
+-    <div
+-      id="themeToggle"
+-      @click="handleToggleClick"
+-    >
+-      <transition name="icon-fade" mode="out-in">
+-        <svg
+-          v-if="!isAuto"
+-          key="sun-moon"
+-          class="theme_toggle_svg"
+-          :class="{ 'dark': isDark }"
+-          width="1.3em"
+-          height="1.3em"
+-          viewBox="0 0 24 24"
+-          fill="none"
+-          stroke-width="2"
+-          stroke-linecap="round"
+-          stroke-linejoin="round"
+-          stroke="currentColor"
+-        >
+-          <mask id="themeMaskAdmin">
+-            <rect x="0" y="0" width="100%" height="100%" fill="white"></rect>
+-            <circle
+-              class="theme_toggle_circle1"
+-              fill="black"
+-              :cx="isDark ? '50%' : '100%'"
+-              :cy="isDark ? '23%' : '0%'"
+-              :r="isDark ? '9' : '5'"
+-            ></circle>
+-          </mask>
+-          <circle
+-            class="theme_toggle_circle2"
+-            cx="12"
+-            cy="12"
+-            :r="isDark ? '9' : '5'"
+-            mask="url(#themeMaskAdmin)"
+-          ></circle>
+-          <g class="theme_toggle_g" stroke="currentColor" :opacity="isDark ? 0 : 1">
+-            <line x1="12" y1="1" x2="12" y2="3"></line>
+-            <line x1="12" y1="21" x2="12" y2="23"></line>
+-            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+-            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+-            <line x1="1" y1="12" x2="3" y2="12"></line>
+-            <line x1="21" y1="12" x2="23" y2="12"></line>
+-            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+-            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+-          </g>
+-        </svg>
+-        <font-awesome-icon 
+-          v-else 
+-          key="auto-mode"
+-          icon="circle-half-stroke" 
+-          class="auto-icon"
+-          style="font-size: 1.3em; color: var(--admin-theme-toggle-color);" 
+-        />
+-      </transition>
+-    </div>
+-</template>
+-  
+-<script>
+-export default {
+-  name: 'ToggleDark',
+-  data() {
+-    return {
+-      isDark: this.$store.getters.useDarkMode,
+-      isAuto: !this.$store.getters.cusDarkMode,
+-    };
+-  },
+-  methods: {
+-    handleToggleClick() {
+-      // 三种状态循环：亮色 -> 暗色 -> 跟随系统 -> 亮色
+-      if (this.isAuto) {
+-        // 当前是自动模式，切换到亮色
+-        this.isDark = false;
+-        this.isAuto = false;
+-        this.$store.commit('setCusDarkMode', true);
+-        this.$store.commit('setUseDarkMode', false);
+-      } else if (!this.isDark) {
+-        // 当前是亮色，切换到暗色
+-        this.isDark = true;
+-        this.$store.commit('setCusDarkMode', true);
+-        this.$store.commit('setUseDarkMode', true);
+-      } else {
+-        // 当前是暗色，切换到跟随系统
+-        this.isAuto = true;
+-        this.$store.commit('setCusDarkMode', false);
+-      }
+-    }
+-  }
+-};
+-</script>
+-
+-<style scoped>
+-#themeToggle {
+-  border: 0;
+-  cursor: pointer;
+-  display: flex;
+-  align-items: center;
+-  justify-content: center;
+-  width: 2rem;
+-  height: 2rem;
+-  border-radius: 0.375rem;
+-  transition-property: background-color, border-color, color;
+-  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+-  transition-duration: 150ms;
+-}
+-
+-.theme_toggle_circle1 {
+-  transition: cx 0.5s ease-in-out, cy 0.5s ease-in-out, r 0.5s ease-in-out;
+-}
+-
+-.theme_toggle_circle2 {
+-  transition: all 0.5s ease-in-out;
+-  fill: var(--admin-theme-toggle-bg-color);
+-}
+-
+-.theme_toggle_svg {
+-  transition: transform 0.5s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+-  /* transform: rotate(90deg); */
+-  color: var(--admin-theme-toggle-color);
+-}
+-
+-.dark.theme_toggle_svg {
+-  transform: rotate(40deg);
+-}
+-
+-.theme_toggle_g {
+-  transition: opacity 0.5s ease-in-out;
+-}
+-
+-/* 图标切换过渡效果 */
+-.icon-fade-enter-active,
+-.icon-fade-leave-active {
+-  transition: opacity 0.3s ease-in-out, transform 0.3s ease-in-out;
+-}
+-
+-.icon-fade-enter-from {
+-  opacity: 0;
+-  transform: scale(0.8) rotate(-90deg);
+-}
+-
+-.icon-fade-leave-to {
+-  opacity: 0;
+-  transform: scale(0.8) rotate(90deg);
+-}
+-
+-.icon-fade-enter-to,
+-.icon-fade-leave-from {
+-  opacity: 1;
+-  transform: scale(1) rotate(0deg);
+-}
+-
+-.auto-icon {
+-  display: inline-block;
+-}
+-</style>
+\ No newline at end of file
 diff --git a/src/components/upload/UploadForm.vue b/src/components/upload/UploadForm.vue
 index 29e0f10f4fcbe4c94588914363d352aad40b7efc..4c742bdfcff63b1288731edc979d2a2b31aa0394 100644
 --- a/src/components/upload/UploadForm.vue
@@ -3333,10 +3595,10 @@ index 71ad733bc0f88e62eb165578d1a4a414bfd0596d..575f55da615fa311b0ba4be6fdbad741
      }
 diff --git a/src/styles/endfield.css b/src/styles/endfield.css
 new file mode 100644
-index 0000000000000000000000000000000000000000..9ac98b45024c43075b1e8ae46d96738f774af7f1
+index 0000000000000000000000000000000000000000..59e9bc17faf61813b1dfbd806cb0988f346f5f7e
 --- /dev/null
 +++ b/src/styles/endfield.css
-@@ -0,0 +1,539 @@
+@@ -0,0 +1,559 @@
 +@font-face {
 +    font-family: Saira;
 +    src: url('../assets/fonts/Saira-Latin.woff2') format('woff2');
@@ -3359,6 +3621,7 @@ index 0000000000000000000000000000000000000000..9ac98b45024c43075b1e8ae46d96738f
 +    --ef-command-rule: #52584c;
 +    --ef-command-text: #f7f8ef;
 +    --ef-cut: 10px;
++    --ef-control-shape: polygon(0 0, 100% 0, 100% calc(100% - var(--ef-cut)), calc(100% - var(--ef-cut)) 100%, 0 100%);
 +    --ef-gutter: clamp(16px, 4.2vw, 64px);
 +    --ef-max: 1260px;
 +    --ef-ui: Saira, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
@@ -3429,10 +3692,10 @@ index 0000000000000000000000000000000000000000..9ac98b45024c43075b1e8ae46d96738f
 +    outline: 2px solid currentColor;
 +    outline-offset: 3px;
 +}
-+[data-ef-theme="imgbed"] :is(.ef-action, .ef-icon-button, .ef-method, .ef-nav-item, .el-button):focus-visible { outline-offset: -4px; }
++[data-ef-theme="imgbed"] :is(.ef-action, .ef-icon-button, .ef-method, .ef-nav-item, .ef-chamfer, .el-button):focus-visible { outline-offset: -4px; }
 +[data-ef-theme="imgbed"] :is(.el-button, .el-input__wrapper, .el-select__wrapper, .el-textarea__inner,
 +    .el-card, .el-dialog, .el-message, .el-message-box, .el-popper, .el-tag, .el-alert, .el-progress-bar__outer,
-+    .el-progress-bar__inner, .el-switch__core, .el-switch__action, .el-checkbox__inner, .el-radio__inner) {
++    .el-progress-bar__inner, .el-checkbox__inner, .el-radio__inner) {
 +    border-radius: 0;
 +}
 +[data-ef-theme="imgbed"] :is(.el-card, .el-dialog, .el-popper, .el-message, .el-message-box) {
@@ -3457,8 +3720,9 @@ index 0000000000000000000000000000000000000000..9ac98b45024c43075b1e8ae46d96738f
 +    --el-button-active-border-color: var(--ef-muted);
 +    --el-button-active-text-color: var(--ef-ink);
 +}
-+[data-ef-theme="imgbed"] :is(.el-button--primary, .ef-action, .ef-icon-button, .ef-method, .ef-nav-item) {
-+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--ef-cut)), calc(100% - var(--ef-cut)) 100%, 0 100%);
++[data-ef-theme="imgbed"] :is(.el-button--primary, .ef-action, .ef-icon-button, .ef-method, .ef-nav-item, .ef-chamfer) {
++    border-radius: 0;
++    clip-path: var(--ef-control-shape);
 +}
 +[data-ef-theme="imgbed"] :is(.el-message--error, .el-message--warning, .el-alert--error, .el-alert--warning) {
 +    --el-message-text-color: var(--ef-ink);
@@ -3468,8 +3732,26 @@ index 0000000000000000000000000000000000000000..9ac98b45024c43075b1e8ae46d96738f
 +    border-inline-start: 6px solid var(--ef-accent);
 +}
 +[data-ef-theme="imgbed"] :is(.el-message--error, .el-message--warning) :is(.el-message__icon, .el-message__content) { color: var(--ef-ink); }
-+[data-ef-theme="imgbed"] .el-switch.is-checked .el-switch__core { --el-switch-on-color: var(--ef-accent); }
-+[data-ef-theme="imgbed"] .el-switch.is-checked .el-switch__action { background: var(--ef-on-accent); }
++[data-ef-theme="imgbed"] .el-switch .el-switch__core {
++    border-radius: 0;
++    border-color: var(--ef-rule);
++    background: var(--ef-chip);
++}
++[data-ef-theme="imgbed"] .el-switch .el-switch__core .el-switch__action {
++    border-radius: 0;
++    background: var(--ef-muted);
++}
++[data-ef-theme="imgbed"] .el-switch.is-checked .el-switch__core {
++    border-color: var(--ef-accent);
++    background: var(--ef-accent);
++}
++[data-ef-theme="imgbed"] .el-switch.is-checked .el-switch__core .el-switch__action { background: var(--ef-on-accent); }
++[data-ef-theme="imgbed"] .el-switch .el-switch__core .is-text { color: var(--ef-ink); }
++[data-ef-theme="imgbed"] .el-switch.is-checked .el-switch__core .is-text { color: var(--ef-on-accent); }
++[data-ef-theme="imgbed"] .el-switch .el-switch__input:focus-visible ~ .el-switch__core {
++    outline: 2px solid var(--ef-ink);
++    outline-offset: 2px;
++}
 +[data-ef-theme="imgbed"] :is(.settings-dialog-scope, .settings-dialog, .tag-dialog) :is(.radio-card, .section-content, .setting-item) {
 +    border-radius: 0;
 +    box-shadow: none;
@@ -3524,12 +3806,13 @@ index 0000000000000000000000000000000000000000..9ac98b45024c43075b1e8ae46d96738f
 +}
 +.ef-command-nav, .ef-admin-nav, .ef-command-tools, .ef-methods, .ef-workspace-actions { display: flex; align-items: center; gap: 6px; }
 +.ef-command-tools { margin-left: auto; color: var(--ef-command-text); }
-+.ef-nav-item { padding: 0 15px; color: var(--ef-command-text); background: transparent; font-size: 13px; font-weight: 650; }
-+.ef-nav-item:hover { color: var(--ef-command-text); background: var(--ef-command-rule); }
++.ef-nav-item { padding: 0 15px; color: var(--ef-nav-text, var(--ef-command-text)); background: transparent; font-size: 13px; font-weight: 650; }
++.ef-nav-item:hover { color: var(--ef-nav-text, var(--ef-command-text)); background: var(--ef-nav-hover, var(--ef-command-rule)); }
 +.ef-nav-item.is-current { color: var(--ef-on-accent); background: var(--ef-accent); font-weight: 800; }
 +.ef-icon-button { width: 44px; color: var(--ef-ink); background: var(--ef-chip); font-size: 14px; }
-+.ef-command-tools .ef-icon-button, .ef-command-tools #themeToggle {
++.ef-command-tools .ef-icon-button, .ef-command-tools #themeToggle.ef-theme-toggle {
 +    width: 44px;
++    height: 44px;
 +    min-height: 44px;
 +    border: 1px solid var(--ef-command-rule);
 +    border-radius: 0;
@@ -3539,7 +3822,7 @@ index 0000000000000000000000000000000000000000..9ac98b45024c43075b1e8ae46d96738f
 +    box-shadow: none;
 +    cursor: pointer;
 +}
-+.ef-command-tools .ef-icon-button:hover, .ef-command-tools #themeToggle:hover { background: var(--ef-command-rule); }
++.ef-command-tools .ef-icon-button:hover, .ef-command-tools #themeToggle.ef-theme-toggle:hover { background: var(--ef-command-rule); }
 +.ef-upload-main { width: min(var(--ef-max), 100% - var(--ef-gutter) * 2); margin-inline: auto; }
 +.ef-upload-intro {
 +    position: relative;
@@ -3752,6 +4035,8 @@ index 0000000000000000000000000000000000000000..9ac98b45024c43075b1e8ae46d96738f
 +    overflow: visible;
 +}
 +[data-ef-theme="imgbed"] .ef-config-page .sidebar-container {
++    --ef-nav-text: var(--ef-ink);
++    --ef-nav-hover: var(--ef-chip);
 +    position: sticky;
 +    top: 76px;
 +    left: auto;
@@ -3763,19 +4048,16 @@ index 0000000000000000000000000000000000000000..9ac98b45024c43075b1e8ae46d96738f
 +    box-shadow: none;
 +    backdrop-filter: none;
 +}
-+[data-ef-theme="imgbed"] .ef-config-page .menu-item {
-+    display: flex;
++[data-ef-theme="imgbed"] .ef-config-page .menu-item.ef-nav-item {
++    justify-content: flex-start;
 +    width: 100%;
-+    min-height: 44px;
-+    padding: 0 8px 0 0;
-+    border: 0;
-+    border-radius: 0;
-+    background: transparent;
-+    color: var(--ef-ink);
++    padding: 0 calc(var(--ef-cut) + 4px) 0 0;
++    gap: 0;
 +}
-+[data-ef-theme="imgbed"] .ef-config-page .menu-item:hover { background: var(--ef-chip); }
-+[data-ef-theme="imgbed"] .ef-config-page .menu-item.is-active { background: var(--ef-accent); color: var(--ef-on-accent); }
-+[data-ef-theme="imgbed"] .ef-config-page .menu-item.is-active .menu-text { font-weight: 760; }
++[data-ef-theme="imgbed"] .ef-config-page .sidebar-container.is-collapsed .menu-item.ef-nav-item {
++    justify-content: center;
++    padding: 0;
++}
 +[data-ef-theme="imgbed"] .ef-config-page .toggle-button { min-height: 44px; color: var(--ef-ink); background: var(--ef-panel); border: 0; border-top: 1px solid var(--ef-rule); }
 +[data-ef-theme="imgbed"] .ef-config-page .main-container { width: 100%; min-width: 0; margin: 0; padding: 0 0 48px; }
 +
